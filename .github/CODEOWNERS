@@ -1,9 +1,9 @@
 # Replace the placeholder with your real GitHub team or handles, then turn on "Require review from Code Owners".
-*                      @OWNER/architects
-/packages/contracts/   @OWNER/architects
-/packages/database/    @OWNER/architects
-/.github/              @OWNER/architects
-/deploy/               @OWNER/architects
-/CLAUDE.md             @OWNER/architects
-/ARCHITECTURE.md       @OWNER/architects
-/API_CONTRACTS.md      @OWNER/architects
+*                      @tranquynh2004
+/packages/contracts/   @tranquynh2004
+/packages/database/    @tranquynh2004
+/.github/              @tranquynh2004
+/deploy/               @tranquynh2004
+/CLAUDE.md             @tranquynh2004
+/ARCHITECTURE.md       @tranquynh2004
+/API_CONTRACTS.md      @tranquynh2004
