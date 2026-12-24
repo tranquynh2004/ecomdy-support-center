@@ -41,7 +41,7 @@ jobs:
       apps: ${{ steps.plan.outputs.apps }}
     steps:
       - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@v4
         id: filter
         if: github.event_name == 'push'
         with:
