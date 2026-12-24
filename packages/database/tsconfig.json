@@ -1,0 +1,6 @@
+{
+  "extends": "@ecomdy/config/tsconfig/node-lib.json",
+  "compilerOptions": { "rootDir": "src", "outDir": "dist", "incremental": false },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
+}

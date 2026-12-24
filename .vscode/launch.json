@@ -1,0 +1,48 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "API: attach (run `pnpm --filter api dev:debug` first)",
+      "type": "node",
+      "request": "attach",
+      "port": 9229,
+      "restart": true,
+      "sourceMaps": true,
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"],
+      "outFiles": ["${workspaceFolder}/apps/api/dist/**/*.js"]
+    },
+    {
+      "name": "Worker: launch (tsx)",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/apps/worker",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "exec",
+        "dotenv",
+        "-e",
+        "../../.env",
+        "--",
+        "tsx",
+        "--inspect-brk=0",
+        "src/main.ts"
+      ],
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
+    },
+    {
+      "name": "Next.js: admin-web (server)",
+      "type": "node-terminal",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/apps/admin-web",
+      "command": "NODE_OPTIONS='--inspect' pnpm dev"
+    },
+    {
+      "name": "Next.js: customer-web (server)",
+      "type": "node-terminal",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/apps/customer-web",
+      "command": "NODE_OPTIONS='--inspect=9230' pnpm dev"
+    }
+  ]
+}

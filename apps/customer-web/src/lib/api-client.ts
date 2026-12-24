@@ -1,0 +1,69 @@
+import { errorBodySchema } from '@ecomdy/contracts';
+import type { z } from 'zod';
+import { env } from './env';
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    readonly requestId?: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+export interface ApiRequest {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  json?: unknown;
+  idempotencyKey?: string;
+  signal?: AbortSignal;
+}
+
+function baseUrl(): string {
+  const base = env.NEXT_PUBLIC_API_BASE_URL;
+  // Server-side rendering cannot use a relative URL; Preview supplies the proxy target.
+  if (typeof window === 'undefined' && base.startsWith('/'))
+    return `${process.env.API_PROXY_TARGET ?? ''}${base}`;
+  return base;
+}
+
+/**
+ * The only way this app talks to the API. Cookies are sent (credentials: "include") and every response is
+ * parsed with its Zod schema: a parse failure is a contract violation and is thrown, never swallowed.
+ */
+export async function apiFetch<S extends z.ZodType>(
+  path: string,
+  schema: S,
+  request: ApiRequest = {},
+): Promise<z.infer<S>> {
+  const method = request.method ?? 'GET';
+  const headers = new Headers();
+  if (request.json !== undefined) headers.set('Content-Type', 'application/json');
+  if (method !== 'GET') headers.set('X-Requested-With', 'ecomdy');
+  if (request.idempotencyKey) headers.set('Idempotency-Key', request.idempotencyKey);
+
+  const response = await fetch(`${baseUrl()}${path}`, {
+    method,
+    headers,
+    body: request.json === undefined ? undefined : JSON.stringify(request.json),
+    credentials: 'include',
+    signal: request.signal,
+    cache: 'no-store',
+  });
+
+  const payload: unknown = response.status === 204 ? null : await response.json().catch(() => null);
+  if (!response.ok) {
+    const parsed = errorBodySchema.safeParse(payload);
+    throw parsed.success
+      ? new ApiError(
+          response.status,
+          parsed.data.error.code,
+          parsed.data.error.message,
+          parsed.data.error.requestId,
+        )
+      : new ApiError(response.status, 'UNKNOWN', `Request failed with status ${response.status}`);
+  }
+  return schema.parse(payload);
+}

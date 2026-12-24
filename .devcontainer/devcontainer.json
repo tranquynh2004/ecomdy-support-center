@@ -1,0 +1,33 @@
+{
+  "name": "Ecomdy Support Center",
+  "dockerComposeFile": ["../docker-compose.yml", "docker-compose.devcontainer.yml"],
+  "service": "workspace",
+  "runServices": ["workspace", "mongo", "redis"],
+  "workspaceFolder": "/workspaces/ecomdy-support-center",
+  "shutdownAction": "stopCompose",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "24" },
+    "ghcr.io/devcontainers/features/git:1": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "forwardPorts": [3000, 3001, 4000],
+  "portsAttributes": {
+    "3000": { "label": "customer-web" },
+    "3001": { "label": "admin-web" },
+    "4000": { "label": "api" }
+  },
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "containerEnv": { "ECOMDY_SKIP_INFRA": "1" },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "editorconfig.editorconfig",
+        "mongodb.mongodb-vscode",
+        "github.vscode-github-actions",
+        "vitest.explorer"
+      ]
+    }
+  }
+}

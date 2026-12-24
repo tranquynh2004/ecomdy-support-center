@@ -1,0 +1,132 @@
+name: Deploy backend (api, worker)
+
+# push to main  -> staging, only for the apps whose code changed
+# manual run    -> choose environment (production needs the GitHub Environment approval) and app
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/api/**'
+      - 'apps/worker/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+      - 'turbo.json'
+      - '.github/workflows/deploy-backend.yml'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [staging, production]
+        default: staging
+      app:
+        description: Which app to deploy
+        type: choice
+        options: [both, api, worker]
+        default: both
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-backend-${{ inputs.environment || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      environment: ${{ steps.plan.outputs.environment }}
+      apps: ${{ steps.plan.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        if: github.event_name == 'push'
+        with:
+          filters: |
+            shared: &shared
+              - 'packages/**'
+              - 'pnpm-lock.yaml'
+              - 'turbo.json'
+            api:
+              - 'apps/api/**'
+              - *shared
+            worker:
+              - 'apps/worker/**'
+              - *shared
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_ENV: ${{ inputs.environment }}
+          INPUT_APP: ${{ inputs.app }}
+          CHANGED_API: ${{ steps.filter.outputs.api }}
+          CHANGED_WORKER: ${{ steps.filter.outputs.worker }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            environment="$INPUT_ENV"
+            case "$INPUT_APP" in
+              api) apps='["api"]' ;;
+              worker) apps='["worker"]' ;;
+              *) apps='["api","worker"]' ;;
+            esac
+          else
+            environment="staging"
+            list=()
+            [ "$CHANGED_API" = "true" ] && list+=('"api"')
+            [ "$CHANGED_WORKER" = "true" ] && list+=('"worker"')
+            apps="[$(IFS=,; echo "${list[*]}")]"
+          fi
+          echo "environment=$environment" >> "$GITHUB_OUTPUT"
+          echo "apps=$apps" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: plan
+    if: needs.plan.outputs.apps != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.plan.outputs.apps) }}
+    # One GitHub Environment per app and stage: api-staging, api-production, worker-staging, worker-production.
+    # Referencing it makes GitHub create the Deployment and its status automatically.
+    environment:
+      name: ${{ matrix.app }}-${{ needs.plan.outputs.environment }}
+      url: ${{ matrix.app == 'api' && vars.API_PUBLIC_URL || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image name
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}/${{ matrix.app }}" >> "$GITHUB_OUTPUT"
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/${{ matrix.app }}/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.image.outputs.name }}:${{ github.sha }}
+            ${{ steps.image.outputs.name }}:${{ needs.plan.outputs.environment }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,scope=${{ matrix.app }},mode=max
+      - name: Roll out to the container host
+        env:
+          DEPLOY_TARGET: ${{ vars.DEPLOY_TARGET }}
+          IMAGE: ${{ steps.image.outputs.name }}:${{ github.sha }}
+        run: |
+          if [ -z "$DEPLOY_TARGET" ]; then
+            echo "::notice::DEPLOY_TARGET is not set for this environment. The image $IMAGE was pushed; nothing was rolled out."
+            exit 0
+          fi
+          echo "::error::DEPLOY_TARGET=$DEPLOY_TARGET has no adapter yet. Add one (see docs/DEPLOYMENT.md, section 'Host adapters')."
+          exit 1

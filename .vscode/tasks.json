@@ -1,0 +1,53 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "dev: everything",
+      "type": "shell",
+      "command": "pnpm dev",
+      "isBackground": true,
+      "problemMatcher": [],
+      "group": "build"
+    },
+    {
+      "label": "infra: up (Mongo + Redis)",
+      "type": "shell",
+      "command": "pnpm infra:up",
+      "problemMatcher": []
+    },
+    { "label": "infra: down", "type": "shell", "command": "pnpm infra:down", "problemMatcher": [] },
+    { "label": "db: migrate", "type": "shell", "command": "pnpm db:migrate", "problemMatcher": [] },
+    {
+      "label": "check: lint",
+      "type": "shell",
+      "command": "pnpm lint",
+      "problemMatcher": ["$eslint-stylish"]
+    },
+    {
+      "label": "check: typecheck",
+      "type": "shell",
+      "command": "pnpm typecheck",
+      "problemMatcher": ["$tsc"]
+    },
+    {
+      "label": "check: boundaries",
+      "type": "shell",
+      "command": "pnpm boundaries",
+      "problemMatcher": []
+    },
+    { "label": "check: test", "type": "shell", "command": "pnpm test", "problemMatcher": [] },
+    { "label": "check: build", "type": "shell", "command": "pnpm build", "problemMatcher": [] },
+    {
+      "label": "check: all",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "check: lint",
+        "check: typecheck",
+        "check: boundaries",
+        "check: test",
+        "check: build"
+      ],
+      "problemMatcher": []
+    }
+  ]
+}

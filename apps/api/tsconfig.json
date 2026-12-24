@@ -1,0 +1,6 @@
+{
+  "extends": "@ecomdy/config/tsconfig/nest.json",
+  "compilerOptions": { "rootDir": "src", "outDir": "dist", "incremental": false },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
+}

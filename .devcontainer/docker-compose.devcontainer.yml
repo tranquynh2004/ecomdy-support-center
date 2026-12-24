@@ -1,0 +1,16 @@
+# Adds the workspace container next to the mongo/redis services from ../docker-compose.yml.
+services:
+  workspace:
+    image: mcr.microsoft.com/devcontainers/base:bookworm
+    command: sleep infinity
+    volumes:
+      - ..:/workspaces/ecomdy-support-center:cached
+    environment:
+      # Inside the container the databases are reachable by service name.
+      MONGODB_URI: mongodb://mongo:27017/?directConnection=true
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy

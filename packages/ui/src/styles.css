@@ -1,0 +1,25 @@
+.ecomdy-button {
+  height: var(--button-height, 40px);
+  padding: 0 var(--space-4, 16px);
+  border: 1px solid transparent;
+  border-radius: var(--radius, 8px);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ecomdy-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.ecomdy-button--primary {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.ecomdy-button--primary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+.ecomdy-button--secondary {
+  background: var(--color-bg);
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
