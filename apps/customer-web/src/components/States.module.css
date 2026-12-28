@@ -1,0 +1,24 @@
+.skeleton {
+  display: grid;
+  gap: var(--space-3);
+}
+.bar {
+  border-radius: 4px;
+  background: var(--color-border);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    animation: none;
+  }
+}
+.pending {
+  margin: var(--space-3) 0 0;
+  font: 400 var(--text-caption) / 1.3 var(--font-body);
+  color: var(--color-text-secondary);
+}

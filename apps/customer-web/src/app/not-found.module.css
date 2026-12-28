@@ -1,0 +1,35 @@
+.page {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 72px var(--space-4) 96px;
+}
+.h1 {
+  margin: 0;
+  font-size: var(--text-h1);
+}
+.lead {
+  margin: var(--space-2) 0 var(--space-6);
+  color: var(--color-text-secondary);
+}
+.link {
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+.link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.link:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+@media (max-width: 767px) {
+  .page {
+    padding-top: var(--space-8);
+  }
+  .h1 {
+    font-size: var(--text-h2);
+  }
+}
