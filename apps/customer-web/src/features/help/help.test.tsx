@@ -63,7 +63,7 @@ describe('help api', () => {
     );
     expect((await listArticles()).map((item) => item.id)).toEqual(['a', 'b']);
     expect(fetchMock.mock.calls[0]![0]).toBe(
-      'http://api.test/api/v1/public/help/articles?limit=100&sort=order',
+      'http://localhost:4000/api/v1/public/help/articles?limit=100&sort=order',
     );
     expect(fetchMock.mock.calls[0]![1]).toMatchObject({
       credentials: 'omit',
