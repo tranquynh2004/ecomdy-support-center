@@ -15,7 +15,13 @@ import {
 import { helpArticlesQuerySchema, helpSearchQuerySchema, helpSlugSchema } from '@ecomdy/contracts';
 import { type Core, DomainError } from '@ecomdy/core';
 import type { Request, Response } from 'express';
-type Redis = { eval: (...args: unknown[]) => Promise<unknown>; get: (key: string) => Promise<string | null>; set: (...args: unknown[]) => Promise<unknown>; incr: (key: string) => Promise<number>; pexpire: (key: string, ms: number) => Promise<number> };
+type Redis = {
+  eval: (...args: unknown[]) => Promise<unknown>;
+  get: (key: string) => Promise<string | null>;
+  set: (...args: unknown[]) => Promise<unknown>;
+  incr: (key: string) => Promise<number>;
+  pexpire: (key: string, ms: number) => Promise<number>;
+};
 import type { z } from 'zod';
 import { CORE, REDIS } from '../bootstrap/tokens';
 import { getEnv } from '../config/env';
