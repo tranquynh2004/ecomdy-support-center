@@ -41,6 +41,7 @@ describe.skipIf(!mongoUri || !redisUrl)('public help API', () => {
     await seedHelpCenter(mongo.db);
     redis = createRedis(redisUrl!, { connectionName: 'help-test' });
     const core = createCore({
+      mongo: mongo.client,
       db: mongo.db,
       redis,
       keys: createKeys('local'),

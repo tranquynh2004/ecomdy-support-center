@@ -1,12 +1,13 @@
 // Composition root: the only place in apps/worker allowed to import @ecomdy/database and @ecomdy/redis.
-import { isDeployedEnv } from '@ecomdy/config';
-import { createCore, type Core } from '@ecomdy/core';
-import { createMongo, verifyMongoReplicaSet } from '@ecomdy/database';
+import { createCore, type Core, type OutboxPublisher } from '@ecomdy/core';
+import { createMongo } from '@ecomdy/database';
 import { createKeys, createRedis } from '@ecomdy/redis';
+import { Queue } from 'bullmq';
 import type { WorkerEnv } from '../config/env';
 
 export interface Infrastructure {
   core: Core;
+  publisher: OutboxPublisher;
   close(): Promise<void>;
 }
 
@@ -16,26 +17,29 @@ export async function createInfrastructure(env: WorkerEnv): Promise<Infrastructu
     dbName: env.MONGODB_DB,
     appName: 'ecomdy-worker',
   });
-  try {
-    await verifyMongoReplicaSet(mongo, {
-      required: isDeployedEnv(env.APP_ENV),
-      log: (message) => console.warn(`[preflight] ${message}`),
-    });
-  } catch (error) {
-    await mongo.close();
-    throw error;
-  }
   const redis = createRedis(env.REDIS_URL, { connectionName: 'ecomdy-worker' });
+  const keys = createKeys(env.APP_ENV);
   const core = createCore({
+    mongo: mongo.client,
     db: mongo.db,
     redis,
-    keys: createKeys(env.APP_ENV),
+    keys,
     now: () => new Date(),
   });
+  const queue = new Queue('outbox', { connection: redis, prefix: keys.bullPrefix() });
   return {
     core,
+    publisher: {
+      publish: async (event) => {
+        await queue.add(
+          event.type,
+          { eventId: event._id, payload: event.payload },
+          { jobId: event._id, removeOnComplete: { age: 24 * 60 * 60 } },
+        );
+      },
+    },
     close: async () => {
-      await Promise.allSettled([mongo.close(), redis.quit()]);
+      await Promise.allSettled([queue.close(), mongo.close(), redis.quit()]);
     },
   };
 }

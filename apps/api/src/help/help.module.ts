@@ -15,16 +15,11 @@ import {
 import { helpArticlesQuerySchema, helpSearchQuerySchema, helpSlugSchema } from '@ecomdy/contracts';
 import { type Core, DomainError } from '@ecomdy/core';
 import type { Request, Response } from 'express';
-type Redis = {
-  eval: (...args: unknown[]) => Promise<unknown>;
-  get: (key: string) => Promise<string | null>;
-  set: (...args: unknown[]) => Promise<unknown>;
-  incr: (key: string) => Promise<number>;
-  pexpire: (key: string, ms: number) => Promise<number>;
-};
+import type { Redis } from 'ioredis';
 import type { z } from 'zod';
 import { CORE, REDIS } from '../bootstrap/tokens';
 import { getEnv } from '../config/env';
+import { PublicRoute, RateLimit } from '../security/security';
 
 export const HELP_OPTIONS = Symbol('HELP_OPTIONS');
 
@@ -83,6 +78,8 @@ function parse<T extends z.ZodType>(schema: T, input: unknown): z.infer<T> {
   return result.data;
 }
 
+@PublicRoute()
+@RateLimit(false)
 @Controller('public/help')
 @UseGuards(HelpRateLimitGuard)
 export class HelpController {

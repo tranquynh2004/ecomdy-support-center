@@ -5,6 +5,8 @@ import { InfrastructureModule } from './bootstrap/infrastructure.module';
 import { getEnv } from './config/env';
 import { HealthController } from './health/health.controller';
 import { HelpModule } from './help/help.module';
+import { SecurityModule } from './security/security';
+import { WebhooksModule } from './webhooks/webhooks';
 
 const REQUEST_ID = /^[A-Za-z0-9-]{8,64}$/;
 
@@ -29,6 +31,11 @@ const REQUEST_ID = /^[A-Za-z0-9-]{8,64}$/;
     }),
     InfrastructureModule,
     HelpModule,
+    SecurityModule.forRoot({
+      inject: [],
+      useFactory: () => ({ corsAllowlist: getEnv().corsAllowlist }),
+    }),
+    WebhooksModule,
   ],
   controllers: [HealthController],
 })

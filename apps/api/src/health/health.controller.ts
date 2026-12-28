@@ -1,9 +1,11 @@
 import { Controller, Get, Res } from '@nestjs/common';
 import { readyResponseSchema, type ReadyResponse } from '@ecomdy/contracts';
 import type { Response } from 'express';
+import { OpsRoute } from '../security/security';
 import { ReadinessService } from '../bootstrap/readiness.service';
 
 /** Ops routes: no auth, no envelope, excluded from the /api/v1 prefix. */
+@OpsRoute()
 @Controller()
 export class HealthController {
   constructor(private readonly readiness: ReadinessService) {}

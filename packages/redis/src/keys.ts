@@ -9,6 +9,7 @@ export interface Keys {
   agentSessions(agentId: string): string;
   loginRateLimit(ipHash: string): string;
   chatRateLimit(ipHash: string): string;
+  httpRateLimit(bucket: string, ipHash: string): string;
   httpIdempotency(scope: string, key: string): string;
   webhookIdempotency(provider: string, eventId: string): string;
   lock(resource: string, id: string): string;
@@ -33,6 +34,7 @@ export function createKeys(env: KeyEnv): Keys {
     agentSessions: (agentId) => key('auth', 'agent-sessions', agentId),
     loginRateLimit: (ipHash) => key('auth', 'rl', `login:${ipHash}`),
     chatRateLimit: (ipHash) => key('chat', 'rl', ipHash),
+    httpRateLimit: (bucket, ipHash) => key('http', 'rl', `${part(bucket)}:${part(ipHash)}`),
     httpIdempotency: (scope, k) => key('idem', 'http', `${part(scope)}:${part(k)}`),
     webhookIdempotency: (provider, eventId) =>
       key('idem', 'webhook', `${part(provider)}:${part(eventId)}`),
