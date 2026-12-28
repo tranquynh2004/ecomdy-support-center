@@ -25,6 +25,7 @@ type Redis = {
 import type { z } from 'zod';
 import { CORE, REDIS } from '../bootstrap/tokens';
 import { getEnv } from '../config/env';
+import { PublicRoute, RateLimit } from '../security/security';
 
 export const HELP_OPTIONS = Symbol('HELP_OPTIONS');
 
@@ -83,6 +84,8 @@ function parse<T extends z.ZodType>(schema: T, input: unknown): z.infer<T> {
   return result.data;
 }
 
+@PublicRoute()
+@RateLimit(false)
 @Controller('public/help')
 @UseGuards(HelpRateLimitGuard)
 export class HelpController {

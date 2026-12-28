@@ -1,13 +1,13 @@
 // Composition root: the only place in apps/api allowed to import @ecomdy/database and @ecomdy/redis.
-import { Global, Inject, Logger, Module, type OnApplicationShutdown } from '@nestjs/common';
-import { isDeployedEnv } from '@ecomdy/config';
+import { Global, Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { createCore } from '@ecomdy/core';
-import { createMongo, verifyMongoReplicaSet, type MongoConnection } from '@ecomdy/database';
+import { createMongo, type MongoConnection } from '@ecomdy/database';
 import { createKeys, createRedis } from '@ecomdy/redis';
 import type { Redis } from 'ioredis';
 import { getEnv } from '../config/env';
 import { ReadinessService } from './readiness.service';
-import { CORE, KEYS, MONGO, REDIS } from './tokens';
+import { createSecurityStore } from './security-store';
+import { CORE, KEYS, MONGO, REDIS, SECURITY_STORE } from './tokens';
 
 class InfrastructureShutdown implements OnApplicationShutdown {
   constructor(
@@ -25,23 +25,9 @@ class InfrastructureShutdown implements OnApplicationShutdown {
   providers: [
     {
       provide: MONGO,
-      useFactory: async () => {
+      useFactory: () => {
         const env = getEnv();
-        const connection = await createMongo({
-          uri: env.MONGODB_URI,
-          dbName: env.MONGODB_DB,
-          appName: 'ecomdy-api',
-        });
-        try {
-          await verifyMongoReplicaSet(connection, {
-            required: isDeployedEnv(env.APP_ENV),
-            log: (message) => new Logger('MongoPreflight').log(message),
-          });
-        } catch (error) {
-          await connection.close();
-          throw error;
-        }
-        return connection;
+        return createMongo({ uri: env.MONGODB_URI, dbName: env.MONGODB_DB, appName: 'ecomdy-api' });
       },
     },
     {
@@ -53,11 +39,12 @@ class InfrastructureShutdown implements OnApplicationShutdown {
       provide: CORE,
       inject: [MONGO, REDIS, KEYS],
       useFactory: (mongo: MongoConnection, redis: Redis, keys: ReturnType<typeof createKeys>) =>
-        createCore({ db: mongo.db, redis, keys, now: () => new Date() }),
+        createCore({ mongo: mongo.client, db: mongo.db, redis, keys, now: () => new Date() }),
     },
+    { provide: SECURITY_STORE, inject: [REDIS, KEYS], useFactory: createSecurityStore },
     InfrastructureShutdown,
     ReadinessService,
   ],
-  exports: [MONGO, REDIS, KEYS, CORE, ReadinessService],
+  exports: [MONGO, REDIS, KEYS, CORE, SECURITY_STORE, ReadinessService],
 })
 export class InfrastructureModule {}
