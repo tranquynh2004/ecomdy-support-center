@@ -1,0 +1,71 @@
+name: Deploy to Railway
+description: >
+  Upload the checked-out repository to one Railway service (Railway builds it from the service's Dockerfile),
+  then, when a URL is given, wait until GET /ready reports ok.
+
+inputs:
+  token:
+    description: Railway project token for the target environment (GitHub environment secret RAILWAY_TOKEN).
+    required: true
+  service:
+    description: Railway service name (api or worker).
+    required: true
+  environment:
+    description: Railway environment name (staging or production).
+    required: true
+  cli-version:
+    description: '@railway/cli version. Pin it with the repository variable RAILWAY_CLI_VERSION; empty means latest.'
+    required: false
+    default: ''
+  ready-url:
+    description: Public base URL of the service (no trailing slash). Empty skips the readiness wait.
+    required: false
+    default: ''
+  ready-timeout-seconds:
+    description: How long to wait for /ready.
+    required: false
+    default: '600'
+
+runs:
+  using: composite
+  steps:
+    - name: Install the Railway CLI
+      shell: bash
+      env:
+        CLI_VERSION: ${{ inputs.cli-version }}
+      run: |
+        if [ -z "$CLI_VERSION" ]; then
+          echo "::warning::RAILWAY_CLI_VERSION is not set; installing the latest Railway CLI. Pin it once a deploy has worked."
+          CLI_VERSION=latest
+        fi
+        npm install --global "@railway/cli@${CLI_VERSION}"
+        railway --version
+
+    - name: Upload and build on Railway
+      shell: bash
+      env:
+        RAILWAY_TOKEN: ${{ inputs.token }}
+        SERVICE: ${{ inputs.service }}
+        TARGET_ENV: ${{ inputs.environment }}
+      run: railway up --service "$SERVICE" --environment "$TARGET_ENV" --ci
+
+    - name: Wait until /ready reports ok
+      if: inputs.ready-url != ''
+      shell: bash
+      env:
+        READY_URL: ${{ inputs.ready-url }}
+        TIMEOUT: ${{ inputs.ready-timeout-seconds }}
+      run: |
+        deadline=$((SECONDS + TIMEOUT))
+        while :; do
+          body=$(curl -fsS --max-time 10 "${READY_URL%/}/ready" 2>/dev/null || true)
+          if printf '%s' "$body" | grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"'; then
+            echo "Ready: $body"
+            exit 0
+          fi
+          if [ "$SECONDS" -ge "$deadline" ]; then
+            echo "::error::${READY_URL%/}/ready did not report ok within ${TIMEOUT}s. Last body: ${body:-<none>}"
+            exit 1
+          fi
+          sleep 10
+        done

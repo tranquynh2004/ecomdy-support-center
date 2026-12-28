@@ -3,22 +3,31 @@ import {
   commonEnvShape,
   compileOriginAllowlist,
   cookieEnvShape,
+  emptyToUndefined,
   infraEnvShape,
   parseEnv,
   parseOriginList,
 } from '@ecomdy/config';
 import { z } from 'zod';
 
+const portSchema = z.preprocess(
+  emptyToUndefined,
+  z.coerce.number().int().min(1).max(65535).optional(),
+);
+
 const schema = z.object({
   ...commonEnvShape,
   ...infraEnvShape,
   ...cookieEnvShape,
-  API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  // API_PORT wins; otherwise PORT (injected by hosts such as Railway); otherwise 4000.
+  API_PORT: portSchema,
+  PORT: portSchema,
   CORS_ORIGINS: z.string().min(1, 'set at least one allowed browser origin'),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
 });
 
 export type ApiEnv = z.infer<typeof schema> & {
+  listenPort: number;
   corsAllowlist: ReturnType<typeof compileOriginAllowlist>;
 };
 
@@ -32,6 +41,6 @@ export function getEnv(): ApiEnv {
   const corsAllowlist = compileOriginAllowlist(parseOriginList(parsed.CORS_ORIGINS), {
     allowWildcards: parsed.APP_ENV !== 'production',
   });
-  cached = { ...parsed, corsAllowlist };
+  cached = { ...parsed, listenPort: parsed.API_PORT ?? parsed.PORT ?? 4000, corsAllowlist };
   return cached;
 }

@@ -1,7 +1,8 @@
-import { appEnvSchema, parseEnv, infraEnvShape } from '@ecomdy/config';
+import { appEnvSchema, infraEnvShape, isDeployedEnv, parseEnv } from '@ecomdy/config';
 import { z } from 'zod';
 import { createMongo } from '../client';
 import { migrations } from '../migrations';
+import { verifyMongoReplicaSet } from '../preflight';
 import { runMigrations } from './runner';
 
 async function main() {
@@ -12,6 +13,10 @@ async function main() {
     appName: 'ecomdy-migrate',
   });
   try {
+    await verifyMongoReplicaSet(connection, {
+      required: isDeployedEnv(env.APP_ENV),
+      log: (message) => console.warn(`[preflight] ${message}`),
+    });
     const applied = await runMigrations(connection.db, migrations, {
       log: (message) => console.warn(`[migrate] ${message}`),
     });

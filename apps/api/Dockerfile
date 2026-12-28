@@ -16,7 +16,9 @@ RUN turbo prune api --docker
 FROM base AS build
 COPY --from=pruner /app/out/json/ .
 COPY --from=pruner /app/out/pnpm-lock.yaml ./pnpm-lock.yaml
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile
+# No BuildKit cache mount here: Railway only accepts cache-mount ids of the form s/<service-id>-..., and a
+# plain install builds the same way on GitHub Actions, Railway or a laptop.
+RUN pnpm install --frozen-lockfile
 COPY --from=pruner /app/out/full/ .
 RUN turbo run build --filter=api...
 # Standalone production folder (prod dependencies + built workspace packages).
@@ -28,8 +30,8 @@ ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./
 USER node
-ENV API_PORT=4000
+# The API listens on API_PORT, else PORT (set by hosts such as Railway), else 4000.
 EXPOSE 4000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
-  CMD wget -qO- http://127.0.0.1:4000/health >/dev/null || exit 1
+  CMD wget -qO- "http://127.0.0.1:${PORT:-${API_PORT:-4000}}/health" >/dev/null || exit 1
 CMD ["node", "dist/main.js"]

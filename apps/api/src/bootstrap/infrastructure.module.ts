@@ -1,7 +1,8 @@
 // Composition root: the only place in apps/api allowed to import @ecomdy/database and @ecomdy/redis.
-import { Global, Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
+import { Global, Inject, Logger, Module, type OnApplicationShutdown } from '@nestjs/common';
+import { isDeployedEnv } from '@ecomdy/config';
 import { createCore } from '@ecomdy/core';
-import { createMongo, type MongoConnection } from '@ecomdy/database';
+import { createMongo, verifyMongoReplicaSet, type MongoConnection } from '@ecomdy/database';
 import { createKeys, createRedis } from '@ecomdy/redis';
 import type { Redis } from 'ioredis';
 import { getEnv } from '../config/env';
@@ -24,9 +25,23 @@ class InfrastructureShutdown implements OnApplicationShutdown {
   providers: [
     {
       provide: MONGO,
-      useFactory: () => {
+      useFactory: async () => {
         const env = getEnv();
-        return createMongo({ uri: env.MONGODB_URI, dbName: env.MONGODB_DB, appName: 'ecomdy-api' });
+        const connection = await createMongo({
+          uri: env.MONGODB_URI,
+          dbName: env.MONGODB_DB,
+          appName: 'ecomdy-api',
+        });
+        try {
+          await verifyMongoReplicaSet(connection, {
+            required: isDeployedEnv(env.APP_ENV),
+            log: (message) => new Logger('MongoPreflight').log(message),
+          });
+        } catch (error) {
+          await connection.close();
+          throw error;
+        }
+        return connection;
       },
     },
     {

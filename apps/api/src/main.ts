@@ -29,7 +29,7 @@ async function bootstrap() {
   app.useGlobalFilters(new HttpExceptionFilter());
   app.enableShutdownHooks();
 
-  await app.listen(env.API_PORT, '0.0.0.0');
+  await app.listen(env.listenPort, '0.0.0.0');
 }
 
 bootstrap().catch((error: unknown) => {
