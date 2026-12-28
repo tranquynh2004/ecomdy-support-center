@@ -19,14 +19,16 @@ export interface ApiRequest {
   json?: unknown;
   idempotencyKey?: string;
   signal?: AbortSignal;
+  revalidate?: number;
 }
 
 function baseUrl(): string {
   const base = env.NEXT_PUBLIC_API_BASE_URL;
   // Server-side rendering cannot use a relative URL; Preview supplies the proxy target.
-  if (typeof window === 'undefined' && base.startsWith('/'))
-    return `${process.env.API_PROXY_TARGET ?? ''}${base}`;
-  return base;
+  if (typeof window !== 'undefined' || !base.startsWith('/')) return base.replace(/\/$/, '');
+  const target = process.env.API_PROXY_TARGET?.replace(/\/$/, '');
+  if (!target) throw new Error('Set API_PROXY_TARGET or an absolute NEXT_PUBLIC_API_BASE_URL.');
+  return `${target}${base.replace(/\/$/, '')}`;
 }
 
 /**
@@ -44,14 +46,16 @@ export async function apiFetch<S extends z.ZodType>(
   if (method !== 'GET') headers.set('X-Requested-With', 'ecomdy');
   if (request.idempotencyKey) headers.set('Idempotency-Key', request.idempotencyKey);
 
-  const response = await fetch(`${baseUrl()}${path}`, {
+  const init: RequestInit & { next?: { revalidate: number } } = {
     method,
     headers,
     body: request.json === undefined ? undefined : JSON.stringify(request.json),
-    credentials: 'include',
     signal: request.signal,
-    cache: 'no-store',
-  });
+    ...(request.revalidate === undefined
+      ? { credentials: 'include', cache: 'no-store' }
+      : { credentials: 'omit', next: { revalidate: request.revalidate } }),
+  };
+  const response = await fetch(`${baseUrl()}${path}`, init);
 
   const payload: unknown = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
