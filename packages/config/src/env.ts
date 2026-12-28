@@ -3,6 +3,10 @@ import { z } from 'zod';
 export const appEnvSchema = z.enum(['local', 'test', 'staging', 'production']);
 export type AppEnv = z.infer<typeof appEnvSchema>;
 
+/** True for environments that serve real traffic. Stricter rules (replica set, cookie flags) apply there. */
+export const isDeployedEnv = (appEnv: AppEnv): boolean =>
+  appEnv === 'staging' || appEnv === 'production';
+
 /** Validate environment variables once at startup. Throws one readable error listing every problem. */
 export function parseEnv<T extends z.ZodType>(
   schema: T,
@@ -45,7 +49,7 @@ export function assertCookiePolicy(env: {
   COOKIE_PREFIX?: string | undefined;
   COOKIE_SECURE: boolean;
 }) {
-  if (env.APP_ENV === 'staging' || env.APP_ENV === 'production') {
+  if (isDeployedEnv(env.APP_ENV)) {
     if (env.COOKIE_PREFIX !== '__Host-' || !env.COOKIE_SECURE) {
       throw new Error(
         'In staging/production COOKIE_PREFIX must be "__Host-" and COOKIE_SECURE must be "true".',

@@ -1,6 +1,6 @@
 # Deployment
 
-Web apps deploy to **Vercel** (one project each). `api` and `worker` ship as **container images** to GHCR. The container host is provisional (Railway or a VPS): the workflow builds and pushes images and records a GitHub Deployment, but **no host adapter exists yet** (see "Host adapters").
+Web apps deploy to **Vercel** (one project each). `api` and `worker` run as **containers**. The container host is **Railway** (staging first). Setup, variables and acceptance checks are in [RAILWAY.md](RAILWAY.md). With `DEPLOY_TARGET=railway` the workflow waits for green CI, then uploads the repository to Railway, which builds each Dockerfile itself. Any other host is not supported yet (see "Other hosts").
 
 ## Environments
 
@@ -46,16 +46,17 @@ Set these in the container host for each environment (values from `.env.example`
 
 - **MongoDB** must be a replica set (transactions, outbox). Use a managed service (Atlas suggested), one cluster or database per environment, backups on.
 - **Redis** must use `maxmemory-policy noeviction` (BullMQ). One instance per environment.
-- **Migrations** run before the new version takes traffic. Inside the api image: `node node_modules/@ecomdy/database/dist/migrate/cli.js` (reads the same env vars). Configure it as the host's pre-deploy/release command. Migrations are forward-only and idempotent.
+- **Migrations** run before the new version takes traffic. Inside the api image: `node node_modules/@ecomdy/database/dist/migrate/cli.js` (reads the same env vars). Configure it as the host's pre-deploy/release command (`apps/api/railway.json` does this for Railway). Before migrating, it runs a **preflight**: in staging/production it refuses to continue unless MongoDB is a replica set whose primary accepts a transaction. The api and worker run the same check at boot. Migrations are forward-only and idempotent.
 - **Healthchecks**: api `GET /health` (liveness) and `GET /ready` (Mongo + Redis, returns 503 when degraded). The worker exposes no port; its image checks a heartbeat file.
 - The worker service needs **no public domain**.
 
-## Host adapters (not written yet)
+## Railway adapter
 
-The last step of `deploy-backend.yml` fails fast when `DEPLOY_TARGET` is set but has no adapter, and only prints a notice when it is empty. Add an adapter when the host is chosen. Outline, to be verified against the host's current documentation before use:
+`deploy-backend.yml` calls `.github/actions/deploy-railway` when the GitHub Environment variable `DEPLOY_TARGET` is `railway`. Steps: wait for the `ci-ok` check on the commit (the `gate` job), then `railway up --service <api|worker> --environment <staging|production> --ci`, then for the api poll `GET /ready` until it reports `ok`. The api deploys first because its pre-deploy command runs the migrations. Because Railway builds the Dockerfile itself, no image is pushed to GHCR for this target. Details, variables and acceptance checks: [RAILWAY.md](RAILWAY.md).
 
-- **Railway**: create two services (api, worker). Either deploy from the GHCR image or build from the repo Dockerfile (`apps/api/Dockerfile`, build context = repo root). Set the variables above, the pre-deploy command above, health check path `/health`, and no public domain on the worker.
-- **VPS**: `docker login ghcr.io`, then `docker compose pull && docker compose run --rm api <migrate command> && docker compose up -d` over SSH, with a reverse proxy (Caddy or nginx) terminating TLS and with response buffering disabled for SSE.
+## Other hosts
+
+With `DEPLOY_TARGET` empty the workflow builds and pushes images to GHCR and does not roll out. A `DEPLOY_TARGET` without an adapter fails fast. For a VPS, the outline stays: `docker login ghcr.io`, then `docker compose pull && docker compose run --rm api node node_modules/@ecomdy/database/dist/migrate/cli.js && docker compose up -d` over SSH behind a reverse proxy that does not buffer SSE. Not written yet.
 
 ## First deploy checklist
 
@@ -63,10 +64,10 @@ The last step of `deploy-backend.yml` fails fast when `DEPLOY_TARGET` is set but
 - [ ] MongoDB replica set reachable from the host; Redis `noeviction`
 - [ ] Environments, variables and secrets created; production reviewers set
 - [ ] `ci-ok` required on `main`
-- [ ] Staging: `/ready` returns `ok`; migration history present in `_migrations`
+- [ ] Staging: `/ready` returns `ok`; migration history present in `_migrations`; the pre-deploy log shows the preflight line
 - [ ] Vercel Preview opens and `/api/v1/...` reaches staging through the rewrite
 - [ ] A bootstrap admin plan exists (ARCHITECTURE.md Q8)
 
 ## Known gaps
 
-No host adapter; no auth or business modules yet; no remote Turbo cache by default; GitHub Actions are pinned to major tags (pin to commit SHAs before production).
+No VPS adapter; Railway adapter not yet exercised on a real project; no auth or business modules yet; no remote Turbo cache by default; GitHub Actions are pinned to major tags (pin to commit SHAs before production).
