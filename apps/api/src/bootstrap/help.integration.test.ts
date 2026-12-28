@@ -1,0 +1,105 @@
+import 'reflect-metadata';
+import { Module, type INestApplication } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import {
+  helpArticleResponseSchema,
+  helpArticlesResponseSchema,
+  helpCategoriesResponseSchema,
+} from '@ecomdy/contracts';
+import { createCore } from '@ecomdy/core';
+import {
+  createMongo,
+  migrations,
+  runMigrations,
+  seedHelpCenter,
+  type MongoConnection,
+} from '@ecomdy/database';
+import { createKeys, createRedis } from '@ecomdy/redis';
+import type { Redis } from 'ioredis';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { HttpExceptionFilter } from '../common/http-exception.filter';
+import { HELP_OPTIONS, HelpController, HelpRateLimitGuard } from '../help/help.module';
+import { CORE, REDIS } from './tokens';
+
+const mongoUri = process.env.MONGODB_TEST_URI;
+const redisUrl = process.env.REDIS_TEST_URL;
+
+describe.skipIf(!mongoUri || !redisUrl)('public help API', () => {
+  let app: INestApplication;
+  let mongo: MongoConnection;
+  let redis: Redis;
+  let base: string;
+  const prefix = `test:help:${process.pid}:${Date.now()}`;
+
+  beforeAll(async () => {
+    mongo = await createMongo({
+      uri: mongoUri!,
+      dbName: `help_api_${process.pid}`,
+      appName: 'help-test',
+    });
+    await runMigrations(mongo.db, migrations);
+    await seedHelpCenter(mongo.db);
+    redis = createRedis(redisUrl!, { connectionName: 'help-test' });
+    const core = createCore({
+      db: mongo.db,
+      redis,
+      keys: createKeys('local'),
+      now: () => new Date(),
+    });
+
+    @Module({
+      controllers: [HelpController],
+      providers: [
+        HelpRateLimitGuard,
+        { provide: CORE, useValue: core },
+        { provide: REDIS, useValue: redis },
+        {
+          provide: HELP_OPTIONS,
+          useValue: { keyPrefix: prefix, windowSeconds: 60, readLimit: 100, searchLimit: 2 },
+        },
+      ],
+    })
+    class TestModule {}
+
+    app = await NestFactory.create(TestModule, { logger: false });
+    app.setGlobalPrefix('api/v1');
+    app.useGlobalFilters(new HttpExceptionFilter());
+    await app.listen(0, '127.0.0.1');
+    base = `${await app.getUrl()}/api/v1/public/help`;
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await mongo?.db.dropDatabase();
+    await mongo?.close();
+    await redis?.quit();
+  });
+
+  it('serves categories, articles and detail with cache headers', async () => {
+    const categories = await fetch(`${base}/categories`);
+    expect(categories.headers.get('cache-control')).toContain('max-age=60');
+    expect(helpCategoriesResponseSchema.parse(await categories.json()).data).toHaveLength(5);
+
+    const list = await fetch(`${base}/articles?limit=5`);
+    expect(helpArticlesResponseSchema.parse(await list.json()).meta.hasMore).toBe(true);
+
+    const detail = await fetch(`${base}/articles/download-an-invoice`);
+    expect(helpArticleResponseSchema.parse(await detail.json()).data.related).toHaveLength(2);
+  });
+
+  it('returns the error envelope without cache headers', async () => {
+    const missing = await fetch(`${base}/articles/missing`);
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get('cache-control')).toBeNull();
+    expect((await missing.json()).error.code).toBe('NOT_FOUND');
+    expect((await fetch(`${base}/articles?limit=1000`)).status).toBe(422);
+  });
+
+  it('rate limits search', async () => {
+    expect((await fetch(`${base}/search?q=invoice`)).status).toBe(200);
+    expect((await fetch(`${base}/search?q=a`)).status).toBe(422);
+    const limited = await fetch(`${base}/search?q=invoice`);
+    expect(limited.status).toBe(429);
+    expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);
+  });
+});

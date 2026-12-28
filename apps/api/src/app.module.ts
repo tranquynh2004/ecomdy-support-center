@@ -4,6 +4,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { InfrastructureModule } from './bootstrap/infrastructure.module';
 import { getEnv } from './config/env';
 import { HealthController } from './health/health.controller';
+import { HelpModule } from './help/help.module';
 
 const REQUEST_ID = /^[A-Za-z0-9-]{8,64}$/;
 
@@ -27,6 +28,7 @@ const REQUEST_ID = /^[A-Za-z0-9-]{8,64}$/;
       },
     }),
     InfrastructureModule,
+    HelpModule,
   ],
   controllers: [HealthController],
 })
