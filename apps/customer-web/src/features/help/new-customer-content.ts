@@ -16,7 +16,8 @@ export const NEW_CUSTOMER_CONTENT = {
     {
       slug: 'pricing',
       title: 'Pricing',
-      summary: 'You pay a service fee plus a gate fee. Each customer can have up to 2 ad accounts to start with.',
+      summary:
+        'You pay a service fee plus a gate fee. Each customer can have up to 2 ad accounts to start with.',
     },
   ],
 } as const;

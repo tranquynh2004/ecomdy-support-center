@@ -16,9 +16,9 @@ interface ChatFrameProps {
 }
 
 type SearchState =
-  | { status: 'idle' | 'loading' }
-  | { status: 'success'; articles: HelpArticleSummary[] }
-  | { status: 'error'; message: string };
+  | { status: 'idle' }
+  | { status: 'success'; question: string; attempt: number; articles: HelpArticleSummary[] }
+  | { status: 'error'; question: string; attempt: number; message: string };
 
 const CHAT_STATUS = "Chat isn't available yet, your question wasn't sent";
 const HELP_STATUS = "Chat coming soon · we'll search help articles";
@@ -30,27 +30,34 @@ export function ChatFrame({ variant = 'compact', trigger }: ChatFrameProps) {
   const [searchAttempt, setSearchAttempt] = useState(0);
   const [search, setSearch] = useState<SearchState>({ status: 'idle' });
   const showAskCard = trigger === 'ask-card';
+  const currentSearch =
+    search.status !== 'idle' && search.question === question && search.attempt === searchAttempt
+      ? search
+      : question
+        ? { status: 'loading' as const }
+        : { status: 'idle' as const };
 
   useEffect(() => {
     if (!isChatOpen || !question) return;
     const controller = new AbortController();
-    setSearch({ status: 'loading' });
+    const attempt = searchAttempt;
     searchArticles(question, { limit: 5, signal: controller.signal })
-      .then((response) => setSearch({ status: 'success', articles: response.data }))
+      .then((response) =>
+        setSearch({ status: 'success', question, attempt, articles: response.data }),
+      )
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         const message =
           error instanceof ApiError && error.status === 429
             ? 'Too many searches. Wait a minute and try again.'
             : "Couldn't search help articles. Try again.";
-        setSearch({ status: 'error', message });
+        setSearch({ status: 'error', question, attempt, message });
       });
     return () => controller.abort();
   }, [isChatOpen, question, searchAttempt]);
 
   function ask(nextQuestion: string) {
     setQuestion(nextQuestion);
-    setSearch({ status: 'loading' });
     setSearchAttempt((attempt) => attempt + 1);
     setIsChatOpen(true);
   }
@@ -63,7 +70,9 @@ export function ChatFrame({ variant = 'compact', trigger }: ChatFrameProps) {
 
   return (
     <section
-      className={[s.panel, isChatOpen && s.chatMode, showAskCard && !isChatOpen && s.askCard].filter(Boolean).join(' ')}
+      className={[s.panel, isChatOpen && s.chatMode, showAskCard && !isChatOpen && s.askCard]
+        .filter(Boolean)
+        .join(' ')}
       data-variant={variant}
       aria-label={isChatOpen ? 'Help chat' : showAskCard ? 'Ask HiDY' : 'Ask a help question'}
     >
@@ -92,24 +101,24 @@ export function ChatFrame({ variant = 'compact', trigger }: ChatFrameProps) {
               <h3 id={`${id}-results`} className={s.resultsTitle}>
                 Help articles
               </h3>
-              {search.status === 'loading' ? (
+              {currentSearch.status === 'loading' ? (
                 <p className={s.resultNote} role="status">
                   Searching help articles...
                 </p>
-              ) : search.status === 'idle' ? (
+              ) : currentSearch.status === 'idle' ? (
                 <p className={s.resultNote}>Ask a question to search help articles.</p>
-              ) : search.status === 'error' ? (
+              ) : currentSearch.status === 'error' ? (
                 <div className={s.resultError} role="alert">
-                  <p>{search.message}</p>
+                  <p>{currentSearch.message}</p>
                   <button type="button" onClick={() => setSearchAttempt((attempt) => attempt + 1)}>
                     Try again
                   </button>
                 </div>
-              ) : search.status === 'success' && search.articles.length === 0 ? (
+              ) : currentSearch.status === 'success' && currentSearch.articles.length === 0 ? (
                 <p className={s.resultNote}>No matching help articles.</p>
-              ) : search.status === 'success' ? (
+              ) : currentSearch.status === 'success' ? (
                 <ul className={s.articleList}>
-                  {search.articles.map((article) => (
+                  {currentSearch.articles.map((article) => (
                     <li key={article.id}>
                       <Link href={`/help/articles/${article.slug}`} className={s.articleLink}>
                         <span>{article.title}</span>
@@ -126,28 +135,28 @@ export function ChatFrame({ variant = 'compact', trigger }: ChatFrameProps) {
             <p className={s.helpStatus}>{HELP_STATUS}</p>
           </div>
         </>
-      ) : (
-        showAskCard ? (
-          <>
-            <div className={s.askHead}>
-              <BotAvatar size={40} />
-              <div>
-                <h2 id={`${id}-cant-find`} className={s.askTitle}>Can't find it?</h2>
-                <p className={s.askSub}>
-                  Chat is coming soon. For now, HiDY can help you search our help articles.
-                </p>
-              </div>
+      ) : showAskCard ? (
+        <>
+          <div className={s.askHead}>
+            <BotAvatar size={40} />
+            <div>
+              <h2 id={`${id}-cant-find`} className={s.askTitle}>
+                Can&apos;t find it?
+              </h2>
+              <p className={s.askSub}>
+                Chat is coming soon. For now, HiDY can help you search our help articles.
+              </p>
             </div>
-            <button type="button" className={s.askButton} onClick={() => setIsChatOpen(true)}>
-              Ask HiDY
-            </button>
-          </>
-        ) : (
-          <div className={s.askComposer}>
-            <AskBox size="compact" onAsk={ask} />
-            <p className={s.helpStatus}>{HELP_STATUS}</p>
           </div>
-        )
+          <button type="button" className={s.askButton} onClick={() => setIsChatOpen(true)}>
+            Ask HiDY
+          </button>
+        </>
+      ) : (
+        <div className={s.askComposer}>
+          <AskBox size="compact" onAsk={ask} />
+          <p className={s.helpStatus}>{HELP_STATUS}</p>
+        </div>
       )}
     </section>
   );

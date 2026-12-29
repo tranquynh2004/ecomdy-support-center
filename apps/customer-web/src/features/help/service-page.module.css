@@ -1,23 +1,70 @@
 .page {
-  max-width: 1120px; margin: 0 auto; padding: var(--space-8) var(--space-8) 96px;
-  display: grid; grid-template-columns: minmax(0, 750px) 320px; justify-content: space-between; gap: 48px; align-items: start;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-8) 96px;
+  display: grid;
+  grid-template-columns: minmax(0, 750px) 320px;
+  justify-content: space-between;
+  gap: 48px;
+  align-items: start;
 }
-.main { display: grid; gap: var(--space-4); }
-.crumbs { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: 0; padding: 0; font-size: var(--text-caption); color: var(--color-text-secondary); }
-.crumbs li + li::before { content: "›"; margin-right: var(--space-2); }
-.crumbs a { color: var(--color-text-secondary); text-decoration: none; } /* plain grey like the article page */
-.crumbs a:hover { color: var(--color-primary); }
-.h1 { margin: 0; font-size: var(--text-h1); overflow-wrap: anywhere; }
-.desc { margin: 0 0 var(--space-2); font-size: var(--text-small); color: var(--color-text-secondary); }
-.resultCount { margin: 0; font-size: var(--text-caption); color: var(--color-text-secondary); }
+.main {
+  display: grid;
+  gap: var(--space-4);
+}
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-caption);
+  color: var(--color-text-secondary);
+}
+.crumbs li + li::before {
+  content: '›';
+  margin-right: var(--space-2);
+}
+.crumbs a {
+  color: var(--color-text-secondary);
+  text-decoration: none;
+} /* plain grey like the article page */
+.crumbs a:hover {
+  color: var(--color-primary);
+}
+.h1 {
+  margin: 0;
+  font-size: var(--text-h1);
+  overflow-wrap: anywhere;
+}
+.desc {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-small);
+  color: var(--color-text-secondary);
+}
+.resultCount {
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--color-text-secondary);
+}
 
 .side {
-  position: sticky; top: var(--space-6);
+  position: sticky;
+  top: var(--space-6);
   min-width: 0;
 }
 
 @media (max-width: 767px) {
-  .page { grid-template-columns: 1fr; padding: var(--space-6) var(--space-4) 96px; gap: var(--space-8); }
-  .h1 { font-size: var(--text-h2); }
-  .side { position: static; }
+  .page {
+    grid-template-columns: 1fr;
+    padding: var(--space-6) var(--space-4) 96px;
+    gap: var(--space-8);
+  }
+  .h1 {
+    font-size: var(--text-h2);
+  }
+  .side {
+    position: static;
+  }
 }

@@ -22,7 +22,8 @@ function ScrollToTop() {
     };
     const notePop = () => {
       restoringHomeAfterPop =
-        previousPath.current !== window.location.pathname && /^\/help\/?$/.test(window.location.pathname);
+        previousPath.current !== window.location.pathname &&
+        /^\/help\/?$/.test(window.location.pathname);
     };
     window.addEventListener('scroll', saveHomeScroll, { passive: true });
     window.addEventListener('popstate', notePop);
@@ -79,13 +80,16 @@ function ScrollToTop() {
 
 function Header() {
   const pathname = usePathname();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuState, setMenuState] = useState(() => ({ pathname, open: false }));
+  if (menuState.pathname !== pathname) setMenuState({ pathname, open: false });
+  const menuOpen = menuState.open;
+  const setMenuOpen = (next: boolean | ((open: boolean) => boolean)) =>
+    setMenuState((current) => ({
+      ...current,
+      open: typeof next === 'function' ? next(current.open) : next,
+    }));
   const [scrolled, setScrolled] = useState(false);
   const onHome = pathname === '/help';
-
-  useEffect(() => {
-    setMenuOpen(false);
-  }, [pathname]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4);
@@ -104,13 +108,18 @@ function Header() {
   );
 
   return (
-    <header className={[s.header, onHome && s.headerTint, scrolled && s.headerScrolled]
-      .filter(Boolean)
-      .join(' ')}
+    <header
+      className={[s.header, onHome && s.headerTint, scrolled && s.headerScrolled]
+        .filter(Boolean)
+        .join(' ')}
     >
       <div className={s.bar}>
         <span id="nav-menu-slot" className={s.menuSlot} />
-        <Link href="/help" className={s.brand} aria-label={`${env.NEXT_PUBLIC_ASSISTANT_NAME}, Ecomdy Media Support Center home`}>
+        <Link
+          href="/help"
+          className={s.brand}
+          aria-label={`${env.NEXT_PUBLIC_ASSISTANT_NAME}, Ecomdy Media Support Center home`}
+        >
           <span className={s.logoStack}>
             <img src="/ecomdy-media-logo.svg" alt="" className={s.logo} />
             <span className={s.siteSub}>Support Center</span>

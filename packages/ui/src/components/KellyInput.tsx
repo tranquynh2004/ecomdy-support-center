@@ -24,10 +24,7 @@ export const KellyInput = forwardRef<HTMLInputElement, KellyInputProps>(function
         {...inputProps}
         ref={ref}
         id={inputId}
-        className={[
-          'kelly-input__field',
-          error && 'kelly-input__field--invalid',
-        ]
+        className={['kelly-input__field', error && 'kelly-input__field--invalid']
           .filter(Boolean)
           .join(' ')}
         aria-invalid={error ? true : undefined}

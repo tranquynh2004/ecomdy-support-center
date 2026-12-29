@@ -259,7 +259,8 @@ export function useChat() {
     solved: () => {},
     stillNeedHelp: () => {},
     askSomethingElse: () => {},
-    newChat: () => publish({ items: [], typing: false, step: 'ask', chatId: null, history: snapshot.history }),
+    newChat: () =>
+      publish({ items: [], typing: false, step: 'ask', chatId: null, history: snapshot.history }),
     rate: () => {},
     teamSolved: () => {},
     openChat: (id) => {
@@ -276,10 +277,12 @@ export function useChat() {
     },
     deleteChat: (id) => {
       const history = snapshot.history.filter((chat) => chat.id !== id);
-      if (snapshot.chatId === id) publish({ items: [], typing: false, step: 'ask', chatId: null, history });
+      if (snapshot.chatId === id)
+        publish({ items: [], typing: false, step: 'ask', chatId: null, history });
       else publish({ ...snapshot, history });
     },
-    clearHistory: () => publish({ items: [], typing: false, step: 'ask', chatId: null, history: [] }),
+    clearHistory: () =>
+      publish({ items: [], typing: false, step: 'ask', chatId: null, history: [] }),
   };
   return { engine, setInline: noopInline, setInlineVisible: noopVisible };
 }

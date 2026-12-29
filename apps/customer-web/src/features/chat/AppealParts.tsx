@@ -4,18 +4,11 @@ export function AppealCard(_props: { appeal: SentAppeal }) {
   return null;
 }
 
-export function AppealForm(_props: {
-  engine: ChatEngine;
-  itemId: number;
-  accountId: string;
-}) {
+export function AppealForm(_props: { engine: ChatEngine; itemId: number; accountId: string }) {
   return null;
 }
 
-export function FileList(_props: {
-  files: PickedFile[];
-  onRemove: (id: string) => void;
-}) {
+export function FileList(_props: { files: PickedFile[]; onRemove: (id: string) => void }) {
   return null;
 }
 

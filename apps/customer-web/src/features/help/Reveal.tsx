@@ -1,8 +1,8 @@
 'use client';
 
-import { useRef, type ReactNode } from "react";
-import { entering, useScrollProgress } from "../../lib/scroll-scene";
-import s from "./reveal.module.css";
+import { useRef, type ReactNode } from 'react';
+import { entering, useScrollProgress } from '../../lib/scroll-scene';
+import s from './reveal.module.css';
 
 /**
  * Scroll animation, linked to the scroll position (see lib/scroll-scene): as the section comes up the screen
@@ -11,11 +11,22 @@ import s from "./reveal.module.css";
  * `stagger`: list items inside (ul > li) follow one after another as you scroll.
  * Reduced motion: shown straight away, no movement.
  */
-export function Reveal({ children, className, stagger = false }: { children: ReactNode; className?: string; stagger?: boolean }) {
+export function Reveal({
+  children,
+  className,
+  stagger = false,
+}: {
+  children: ReactNode;
+  className?: string;
+  stagger?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useScrollProgress(ref, entering(0.75));
   return (
-    <div ref={ref} className={[className, s.reveal, stagger && s.stagger].filter(Boolean).join(" ")}>
+    <div
+      ref={ref}
+      className={[className, s.reveal, stagger && s.stagger].filter(Boolean).join(' ')}
+    >
       {children}
     </div>
   );

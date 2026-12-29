@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { useChat } from '../chat/engine';
 import { markHelpHomeReady } from '../../lib/help-home-ready';
@@ -9,7 +9,10 @@ export function HomeReady() {
   const pathname = usePathname();
   const { engine } = useChat();
   const engineRef = useRef(engine);
-  engineRef.current = engine;
+
+  useLayoutEffect(() => {
+    engineRef.current = engine;
+  }, [engine]);
 
   useEffect(() => {
     markHelpHomeReady();
@@ -52,7 +55,9 @@ export function HomeReady() {
               : top - header - 32;
         window.scrollTo({
           top: Math.max(0, y),
-          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            ? 'auto'
+            : 'smooth',
         });
         window.history.replaceState(
           window.history.state,
@@ -70,7 +75,12 @@ export function HomeReady() {
       const anchor = event.target.closest<HTMLAnchorElement>('a[href]');
       if (!anchor) return;
       const url = new URL(anchor.href, window.location.href);
-      if (url.origin !== window.location.origin || url.pathname !== window.location.pathname || !url.hash) return;
+      if (
+        url.origin !== window.location.origin ||
+        url.pathname !== window.location.pathname ||
+        !url.hash
+      )
+        return;
       clearTimeout(timer);
       timer = window.setTimeout(() => goToHash(url.hash.slice(1)), 0);
     };

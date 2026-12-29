@@ -44,25 +44,35 @@
   --color-on-primary: #ffffff;
   --color-text: #1f2937;
   --color-text-secondary-white: #6b7280; /* secondary text on plain white only */
-  --color-text-secondary: var(--color-text-secondary-tint); /* the page is tinted; white surfaces reset it */
+  --color-text-secondary: var(
+    --color-text-secondary-tint
+  ); /* the page is tinted; white surfaces reset it */
   --color-border: #d1d5db; /* cards, tables, dividers */
   --color-bg: var(--color-card);
   --color-bg-subtle: var(--color-page);
   --color-disabled-bg: #e5e7eb;
 
   /* Status pills: text / background (fully round). Waiting is violet, so it differs from Open (grey). */
-  --status-open-text: #374151;        --status-open-bg: #f3f4f6;
-  --status-progress-text: #1d4ed8;    --status-progress-bg: #dbeafe;
-  --status-waiting-text: #6d28d9;     --status-waiting-bg: #ede9fe;
-  --status-escalated-text: #b45309;   --status-escalated-bg: #fef3c7;
-  --status-solved-text: #15803d;      --status-solved-bg: #dcfce7;
-  --status-blocked-text: #b91c1c;     --status-blocked-bg: #fee2e2;
+  --status-open-text: #374151;
+  --status-open-bg: #f3f4f6;
+  --status-progress-text: #1d4ed8;
+  --status-progress-bg: #dbeafe;
+  --status-waiting-text: #6d28d9;
+  --status-waiting-bg: #ede9fe;
+  --status-escalated-text: #b45309;
+  --status-escalated-bg: #fef3c7;
+  --status-solved-text: #15803d;
+  --status-solved-bg: #dcfce7;
+  --status-blocked-text: #b91c1c;
+  --status-blocked-bg: #fee2e2;
   /* User menu status dot: Available uses --status-solved-text (green); Away is this grey. Both get a 2px white ring. */
   --status-away: #6b7280;
 
   /* Email tags: verified = green, not found = grey with ⚠ (amber only ever means Escalated) */
-  --tag-verified-text: #15803d;  --tag-verified-bg: #dcfce7;
-  --tag-missing-text: #374151;   --tag-missing-bg: #f3f4f6;
+  --tag-verified-text: #15803d;
+  --tag-verified-bg: #dcfce7;
+  --tag-missing-text: #374151;
+  --tag-missing-bg: #f3f4f6;
 
   /* Red is ONLY for late. */
   --late-text: #b91c1c;
@@ -70,11 +80,11 @@
   --late-bg: #fef2f2;
 
   /* --- Type: only these sizes --- */
-  --admin-title: 28px;   /* Montserrat Bold: page title */
+  --admin-title: 28px; /* Montserrat Bold: page title */
   --admin-section: 20px; /* Montserrat SemiBold: section */
-  --admin-card: 16px;    /* Inter SemiBold: card title */
+  --admin-card: 16px; /* Inter SemiBold: card title */
   --admin-body: 14px;
-  --admin-small: 12px;   /* also label: Inter Medium, uppercase */
+  --admin-small: 12px; /* also label: Inter Medium, uppercase */
 
   /* --- Shape (spacing uses --space-1…8 from tokens.css: 4/8/12/16/24/32) --- */
   --radius-card: 12px;
@@ -95,15 +105,17 @@
  */
 .admin-theme,
 :root:has(.admin-theme) {
-  --motion-fast: 150ms;  /* hovers, small things */
-  --motion-base: 200ms;  /* menus, tabs, toasts */
-  --motion-slow: 250ms;  /* pages, modals */
+  --motion-fast: 150ms; /* hovers, small things */
+  --motion-base: 200ms; /* menus, tabs, toasts */
+  --motion-slow: 250ms; /* pages, modals */
   --ease-out: cubic-bezier(0.2, 0, 0, 1); /* entering */
-  --ease-in: ease-in;                     /* leaving */
+  --ease-in: ease-in; /* leaving */
 }
 
 /* The scrollbar's space is always kept, so a page getting taller (e.g. Table → Split) never shifts it sideways. */
-:root:has(.admin-theme) { scrollbar-gutter: stable; }
+:root:has(.admin-theme) {
+  scrollbar-gutter: stable;
+}
 
 /*
  * --- Scrollbars: slim, subtle, always visible (admin only) ---
@@ -120,17 +132,30 @@
 /* Firefox (no ::-webkit-scrollbar). Only there: in Chrome these two would switch the rules below off. */
 @supports not selector(::-webkit-scrollbar) {
   :root:has(.admin-theme),
-  .admin-theme * { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
+  .admin-theme * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
 }
 /* Chrome, Edge, Safari. */
 :root:has(.admin-theme)::-webkit-scrollbar,
-.admin-theme *::-webkit-scrollbar { width: 14px; height: 14px; background: transparent; }
+.admin-theme *::-webkit-scrollbar {
+  width: 14px;
+  height: 14px;
+  background: transparent;
+}
 :root:has(.admin-theme)::-webkit-scrollbar-track,
 .admin-theme *::-webkit-scrollbar-track,
 :root:has(.admin-theme)::-webkit-scrollbar-corner,
-.admin-theme *::-webkit-scrollbar-corner { background: transparent; }
+.admin-theme *::-webkit-scrollbar-corner {
+  background: transparent;
+}
 :root:has(.admin-theme)::-webkit-scrollbar-button,
-.admin-theme *::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+.admin-theme *::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
 :root:has(.admin-theme)::-webkit-scrollbar-thumb,
 .admin-theme *::-webkit-scrollbar-thumb {
   border: 4px solid transparent;
@@ -139,13 +164,26 @@
   background-clip: padding-box;
 }
 :root:has(.admin-theme)::-webkit-scrollbar-thumb:hover,
-.admin-theme *::-webkit-scrollbar-thumb:hover { background-color: var(--scrollbar-thumb-hover); }
+.admin-theme *::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
 :root:has(.admin-theme)::-webkit-scrollbar-thumb:active,
-.admin-theme *::-webkit-scrollbar-thumb:active { background-color: var(--scrollbar-thumb-active); }
+.admin-theme *::-webkit-scrollbar-thumb:active {
+  background-color: var(--scrollbar-thumb-active);
+}
 
-.admin-theme h1 { margin: 0; font: 700 var(--admin-title) / 1.2 var(--font-heading); }
-.admin-theme h2 { margin: 0; font: 600 var(--admin-section) / 1.3 var(--font-heading); }
-.admin-theme h3 { margin: 0; font: 600 var(--admin-card) / 1.4 var(--font-body); }
+.admin-theme h1 {
+  margin: 0;
+  font: 700 var(--admin-title) / 1.2 var(--font-heading);
+}
+.admin-theme h2 {
+  margin: 0;
+  font: 600 var(--admin-section) / 1.3 var(--font-heading);
+}
+.admin-theme h3 {
+  margin: 0;
+  font: 600 var(--admin-card) / 1.4 var(--font-body);
+}
 
 /* Label: 12 Inter Medium, uppercase */
 .admin-theme .admin-label {
@@ -171,7 +209,9 @@
 }
 
 /* Disabled buttons sit on a grey fill (shared Button), so their text uses the tint too. */
-.admin-theme button:disabled { --color-text-secondary: var(--color-text-secondary-tint); }
+.admin-theme button:disabled {
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
 
 /* =====================================================================
  * Motion (shared). Only opacity, transform and colours move. Nothing loops except loading placeholders.
@@ -191,10 +231,14 @@
     box-shadow var(--motion-fast) var(--ease-out),
     transform var(--motion-fast) var(--ease-out);
 }
-.admin-theme button:not(:disabled):not([aria-disabled="true"]):active { transform: scale(0.98); }
+.admin-theme button:not(:disabled):not([aria-disabled='true']):active {
+  transform: scale(0.98);
+}
 
 /* Page change: the content (not the sidebar or top bar) fades in and moves up 6px. (Pages with the entrance below don't use it.) */
-.admin-theme .motion-page { animation: admin-enter-up var(--motion-slow, 250ms) var(--ease-out) backwards; }
+.admin-theme .motion-page {
+  animation: admin-enter-up var(--motion-slow, 250ms) var(--ease-out) backwards;
+}
 
 /*
  * Page entrance (every admin page; lib/motion useEntrance). While the page's <main> has data-entering (first load,
@@ -206,50 +250,122 @@
  * Once data-entering goes, new rows just appear (lists that change crossfade: .motion-fade). Only opacity and transform.
  * Reduced motion: no movement, no delay (the rule at the end of this file).
  */
-.admin-theme [data-entering] :is(.enter-title, .enter-filters, .enter-tabs, .enter, .enter-cards > *, .enter-rows > *) {
+.admin-theme
+  [data-entering]
+  :is(.enter-title, .enter-filters, .enter-tabs, .enter, .enter-cards > *, .enter-rows > *) {
   animation: admin-enter 500ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
-.admin-theme [data-entering] .enter-filters { animation-delay: 60ms; }
-.admin-theme [data-entering] .enter-tabs { animation-delay: var(--enter-tabs, 120ms); }
-.admin-theme [data-entering] .enter { animation-delay: var(--enter-delay, 0ms); }
+.admin-theme [data-entering] .enter-filters {
+  animation-delay: 60ms;
+}
+.admin-theme [data-entering] .enter-tabs {
+  animation-delay: var(--enter-tabs, 120ms);
+}
+.admin-theme [data-entering] .enter {
+  animation-delay: var(--enter-delay, 0ms);
+}
 /* A whole list block (table card, split view, empty state) comes in with the first row. */
-.admin-theme [data-entering] .enter-list { animation: admin-enter 500ms cubic-bezier(0.22, 1, 0.36, 1) var(--enter-rows, 120ms) backwards; }
-.admin-theme [data-entering] .enter-cards > :nth-child(1) { animation-delay: 120ms; }
-.admin-theme [data-entering] .enter-cards > :nth-child(2) { animation-delay: 180ms; }
-.admin-theme [data-entering] .enter-cards > :nth-child(3) { animation-delay: 240ms; }
-.admin-theme [data-entering] .enter-cards > :nth-child(4) { animation-delay: 300ms; }
-.admin-theme [data-entering] .enter-cards > :nth-child(5) { animation-delay: 360ms; }
-.admin-theme [data-entering] .enter-cards > :nth-child(6) { animation-delay: 420ms; }
-.admin-theme [data-entering] .enter-rows > :nth-child(1) { animation-delay: calc(var(--enter-rows, 120ms) + 0ms); }
-.admin-theme [data-entering] .enter-rows > :nth-child(2) { animation-delay: calc(var(--enter-rows, 120ms) + 40ms); }
-.admin-theme [data-entering] .enter-rows > :nth-child(3) { animation-delay: calc(var(--enter-rows, 120ms) + 80ms); }
-.admin-theme [data-entering] .enter-rows > :nth-child(4) { animation-delay: calc(var(--enter-rows, 120ms) + 120ms); }
-.admin-theme [data-entering] .enter-rows > :nth-child(5) { animation-delay: calc(var(--enter-rows, 120ms) + 160ms); }
-.admin-theme [data-entering] .enter-rows > :nth-child(6) { animation-delay: calc(var(--enter-rows, 120ms) + 200ms); }
-.admin-theme [data-entering] .enter-rows > :nth-child(7) { animation-delay: calc(var(--enter-rows, 120ms) + 240ms); }
-.admin-theme [data-entering] .enter-rows > :nth-child(8) { animation-delay: calc(var(--enter-rows, 120ms) + 280ms); }
-.admin-theme [data-entering] .enter-rows > :nth-child(9) { animation-delay: calc(var(--enter-rows, 120ms) + 320ms); }
-.admin-theme [data-entering] .enter-rows > :nth-child(n + 10) { animation-delay: calc(var(--enter-rows, 120ms) + 360ms); }
-@keyframes admin-enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.admin-theme [data-entering] .enter-list {
+  animation: admin-enter 500ms cubic-bezier(0.22, 1, 0.36, 1) var(--enter-rows, 120ms) backwards;
+}
+.admin-theme [data-entering] .enter-cards > :nth-child(1) {
+  animation-delay: 120ms;
+}
+.admin-theme [data-entering] .enter-cards > :nth-child(2) {
+  animation-delay: 180ms;
+}
+.admin-theme [data-entering] .enter-cards > :nth-child(3) {
+  animation-delay: 240ms;
+}
+.admin-theme [data-entering] .enter-cards > :nth-child(4) {
+  animation-delay: 300ms;
+}
+.admin-theme [data-entering] .enter-cards > :nth-child(5) {
+  animation-delay: 360ms;
+}
+.admin-theme [data-entering] .enter-cards > :nth-child(6) {
+  animation-delay: 420ms;
+}
+.admin-theme [data-entering] .enter-rows > :nth-child(1) {
+  animation-delay: calc(var(--enter-rows, 120ms) + 0ms);
+}
+.admin-theme [data-entering] .enter-rows > :nth-child(2) {
+  animation-delay: calc(var(--enter-rows, 120ms) + 40ms);
+}
+.admin-theme [data-entering] .enter-rows > :nth-child(3) {
+  animation-delay: calc(var(--enter-rows, 120ms) + 80ms);
+}
+.admin-theme [data-entering] .enter-rows > :nth-child(4) {
+  animation-delay: calc(var(--enter-rows, 120ms) + 120ms);
+}
+.admin-theme [data-entering] .enter-rows > :nth-child(5) {
+  animation-delay: calc(var(--enter-rows, 120ms) + 160ms);
+}
+.admin-theme [data-entering] .enter-rows > :nth-child(6) {
+  animation-delay: calc(var(--enter-rows, 120ms) + 200ms);
+}
+.admin-theme [data-entering] .enter-rows > :nth-child(7) {
+  animation-delay: calc(var(--enter-rows, 120ms) + 240ms);
+}
+.admin-theme [data-entering] .enter-rows > :nth-child(8) {
+  animation-delay: calc(var(--enter-rows, 120ms) + 280ms);
+}
+.admin-theme [data-entering] .enter-rows > :nth-child(9) {
+  animation-delay: calc(var(--enter-rows, 120ms) + 320ms);
+}
+.admin-theme [data-entering] .enter-rows > :nth-child(n + 10) {
+  animation-delay: calc(var(--enter-rows, 120ms) + 360ms);
+}
+@keyframes admin-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
 /* A new chat reply / note: fade in + 6px up. */
-.admin-theme .motion-new { animation: admin-enter-up var(--motion-base, 200ms) var(--ease-out) backwards; }
+.admin-theme .motion-new {
+  animation: admin-enter-up var(--motion-base, 200ms) var(--ease-out) backwards;
+}
 /* Small things appearing (tab content, a changed number or status pill, the "Showing: …" chip). */
-.admin-theme .motion-fade { animation: admin-fade-in var(--motion-fast, 150ms) var(--ease-out) backwards; }
+.admin-theme .motion-fade {
+  animation: admin-fade-in var(--motion-fast, 150ms) var(--ease-out) backwards;
+}
 /* Toasts / notices: 8px up from below + fade. */
-.admin-theme .motion-toast { animation: admin-toast-in var(--motion-base, 200ms) var(--ease-out) backwards; }
+.admin-theme .motion-toast {
+  animation: admin-toast-in var(--motion-base, 200ms) var(--ease-out) backwards;
+}
 /* Leaving (toasts, chips): fade out; can't be clicked while it goes. */
-.admin-theme .motion-leave { animation: admin-fade-out var(--motion-fast, 150ms) var(--ease-in) forwards; pointer-events: none; }
+.admin-theme .motion-leave {
+  animation: admin-fade-out var(--motion-fast, 150ms) var(--ease-in) forwards;
+  pointer-events: none;
+}
 /* Menus (dropdowns, user menu): fade + scale 0.98 → 1 from the top edge; leave with a 100ms fade. */
-.admin-theme .motion-pop { transform-origin: top center; animation: admin-pop-in var(--motion-fast, 150ms) var(--ease-out) backwards; }
-.admin-theme .motion-pop-leave { animation: admin-fade-out 100ms var(--ease-in) forwards; pointer-events: none; }
+.admin-theme .motion-pop {
+  transform-origin: top center;
+  animation: admin-pop-in var(--motion-fast, 150ms) var(--ease-out) backwards;
+}
+.admin-theme .motion-pop-leave {
+  animation: admin-fade-out 100ms var(--ease-in) forwards;
+  pointer-events: none;
+}
 /* A row that just changed: starts main tint, fades back to normal over 800ms. */
-.admin-theme .motion-flash > td { animation: admin-flash 800ms var(--ease-in) backwards; }
+.admin-theme .motion-flash > td {
+  animation: admin-flash 800ms var(--ease-in) backwards;
+}
 
 /* Tabs: one underline that slides to the active tab (position set by useTabIndicator). */
-.admin-theme .motion-tabs { position: relative; }
-.admin-theme .motion-tabs[data-indicator] [role="tab"][aria-selected="true"] { border-bottom-color: transparent; }
+.admin-theme .motion-tabs {
+  position: relative;
+}
+.admin-theme .motion-tabs[data-indicator] [role='tab'][aria-selected='true'] {
+  border-bottom-color: transparent;
+}
 .admin-theme .motion-tabs[data-indicator]::after {
-  content: "";
+  content: '';
   position: absolute;
   top: 0;
   left: 0;
@@ -260,14 +376,61 @@
   transform: translate(var(--tab-x, 0px), var(--tab-y, 0px)) scaleX(var(--tab-w, 0));
   pointer-events: none;
 }
-.admin-theme .motion-tabs[data-indicator="ready"]::after { transition: transform var(--motion-base) var(--ease-out); }
+.admin-theme .motion-tabs[data-indicator='ready']::after {
+  transition: transform var(--motion-base) var(--ease-out);
+}
 
-@keyframes admin-enter-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-@keyframes admin-fade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes admin-fade-out { from { opacity: 1; } to { opacity: 0; } }
-@keyframes admin-toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@keyframes admin-pop-in { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: none; } }
-@keyframes admin-flash { from { background-color: #eeeefc; } }
+@keyframes admin-enter-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes admin-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes admin-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes admin-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes admin-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes admin-flash {
+  from {
+    background-color: #eeeefc;
+  }
+}
 
 /*
  * Selected row: the ONE look for a selected row or card in every admin list (today: the Split view's left list on
@@ -292,31 +455,78 @@
  */
 /* The list isn't stretched while it morphs: each snapshot stays its real size, pinned top left, and is cut at the edge. */
 ::view-transition-old(request-list),
-::view-transition-new(request-list) { height: 100%; object-fit: none; object-position: left top; }
+::view-transition-new(request-list) {
+  height: 100%;
+  object-fit: none;
+  object-position: left top;
+}
 
 /* Opening (Table → Split), ~300ms: the table fades fast as the list narrows; the preview slides in from the
    right 80ms later; the selected row's light background comes in last. */
-:root[data-list-vt="split"]::view-transition-group(request-list) { animation-duration: 300ms; animation-timing-function: var(--ease-out); }
-:root[data-list-vt="split"]::view-transition-old(request-list) { animation: admin-vt-out 120ms var(--ease-in) both; }
-:root[data-list-vt="split"]::view-transition-new(request-list) { animation: admin-vt-in var(--motion-base) var(--ease-out) both; }
-:root[data-list-vt="split"]::view-transition-new(split-preview) { animation: admin-vt-slide-in var(--motion-slow) var(--ease-out) 80ms both; }
-:root[data-list-vt="split"]::view-transition-new(split-highlight),
-:root[data-list-vt="split"]::view-transition-new(split-selected) { animation: admin-vt-in var(--motion-fast) var(--ease-out) 150ms both; }
+:root[data-list-vt='split']::view-transition-group(request-list) {
+  animation-duration: 300ms;
+  animation-timing-function: var(--ease-out);
+}
+:root[data-list-vt='split']::view-transition-old(request-list) {
+  animation: admin-vt-out 120ms var(--ease-in) both;
+}
+:root[data-list-vt='split']::view-transition-new(request-list) {
+  animation: admin-vt-in var(--motion-base) var(--ease-out) both;
+}
+:root[data-list-vt='split']::view-transition-new(split-preview) {
+  animation: admin-vt-slide-in var(--motion-slow) var(--ease-out) 80ms both;
+}
+:root[data-list-vt='split']::view-transition-new(split-highlight),
+:root[data-list-vt='split']::view-transition-new(split-selected) {
+  animation: admin-vt-in var(--motion-fast) var(--ease-out) 150ms both;
+}
 
 /* Closing (Split → Table), ~250ms: the preview slides out right; the list widens; the table fades in at the end. */
-:root[data-list-vt="table"]::view-transition-group(request-list) { animation-duration: var(--motion-slow); animation-timing-function: var(--ease-out); }
-:root[data-list-vt="table"]::view-transition-old(split-preview) { animation: admin-vt-slide-out 180ms var(--ease-in) both; }
-:root[data-list-vt="table"]::view-transition-old(request-list) { animation: admin-vt-out 120ms var(--ease-in) both; }
-:root[data-list-vt="table"]::view-transition-new(request-list) { animation: admin-vt-in var(--motion-fast) var(--ease-out) 100ms both; }
+:root[data-list-vt='table']::view-transition-group(request-list) {
+  animation-duration: var(--motion-slow);
+  animation-timing-function: var(--ease-out);
+}
+:root[data-list-vt='table']::view-transition-old(split-preview) {
+  animation: admin-vt-slide-out 180ms var(--ease-in) both;
+}
+:root[data-list-vt='table']::view-transition-old(request-list) {
+  animation: admin-vt-out 120ms var(--ease-in) both;
+}
+:root[data-list-vt='table']::view-transition-new(request-list) {
+  animation: admin-vt-in var(--motion-fast) var(--ease-out) 100ms both;
+}
 
 /* The switch: the highlight slides (transform), the words change colour in place. */
-:root[data-list-vt]::view-transition-group(view-switch-thumb) { animation-duration: var(--motion-base); animation-timing-function: var(--ease-out); }
-:root[data-list-vt]::view-transition-group(root) { animation-duration: var(--motion-base); }
+:root[data-list-vt]::view-transition-group(view-switch-thumb) {
+  animation-duration: var(--motion-base);
+  animation-timing-function: var(--ease-out);
+}
+:root[data-list-vt]::view-transition-group(root) {
+  animation-duration: var(--motion-base);
+}
 
-@keyframes admin-vt-in { from { opacity: 0; } }
-@keyframes admin-vt-out { to { opacity: 0; } }
-@keyframes admin-vt-slide-in { from { opacity: 0; transform: translateX(24px); } }
-@keyframes admin-vt-slide-out { to { opacity: 0; transform: translateX(24px); } }
+@keyframes admin-vt-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes admin-vt-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes admin-vt-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes admin-vt-slide-out {
+  to {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
 
 /*
  * Reduced motion: every admin animation and transition finishes instantly (page and menu fades, modals,
@@ -338,8 +548,12 @@
   /* The list view switch doesn't start a view transition then (SplitView); this is a safety net. */
   ::view-transition-group(*),
   ::view-transition-old(*),
-  ::view-transition-new(*) { animation: none !important; }
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }
 
 /* The header bar is sticky (64px): anything scrolled into view (focus, links to #ids) stops below it, not under it. */
-html:has(.admin-theme) { scroll-padding-top: calc(64px + var(--space-4, 16px)); }
+html:has(.admin-theme) {
+  scroll-padding-top: calc(64px + var(--space-4, 16px));
+}

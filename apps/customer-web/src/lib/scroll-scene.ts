@@ -1,4 +1,5 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { usePrefersReducedMotion } from './usePrefersReducedMotion';
 
 /**
  * Scroll-linked motion (the "product page" style): instead of playing on a timer once something is in view,
@@ -48,30 +49,39 @@ function kick() {
 
 function listen(on: boolean) {
   const fn = on ? addEventListener : removeEventListener;
-  fn("scroll", kick, { passive: true } as AddEventListenerOptions);
-  fn("resize", kick);
+  fn('scroll', kick, { passive: true } as AddEventListenerOptions);
+  fn('resize', kick);
 }
 
 export function useScrollProgress(
   ref: RefObject<HTMLElement | null>,
   measure: (el: HTMLElement) => number,
-  { varName = "--p", onChange, enabled = true, still = 1 }:
-    { varName?: string; onChange?: (p: number) => void; enabled?: boolean; still?: number } = {},
+  {
+    varName = '--p',
+    onChange,
+    enabled = true,
+    still = 1,
+  }: { varName?: string; onChange?: (p: number) => void; enabled?: boolean; still?: number } = {},
 ) {
+  const reducedMotion = usePrefersReducedMotion();
   // Latest callbacks without re-subscribing on every render.
   const fns = useRef({ measure, onChange });
-  fns.current = { measure, onChange };
+  useLayoutEffect(() => {
+    fns.current = { measure, onChange };
+  }, [measure, onChange]);
 
   useEffect(() => {
     const el = ref.current;
     if (!el || !enabled) return;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (reducedMotion) {
       el.style.setProperty(varName, String(still));
       fns.current.onChange?.(still);
       return;
     }
     const entry: Entry = {
-      el, varName, cur: -1,
+      el,
+      varName,
+      cur: -1,
       measure: (x) => fns.current.measure(x),
       onChange: (p) => fns.current.onChange?.(p),
     };
@@ -80,15 +90,21 @@ export function useScrollProgress(
     entries.add(entry);
     return () => {
       entries.delete(entry);
-      if (entries.size === 0) { listen(false); cancelAnimationFrame(frame); frame = 0; }
+      if (entries.size === 0) {
+        listen(false);
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
       el.style.removeProperty(varName);
     };
-  }, [ref, varName, enabled, still]);
+  }, [ref, varName, enabled, still, reducedMotion]);
 }
 
 /** Progress as an element enters from the bottom of the screen: 0 when its top is at the bottom edge,
  *  1 when its top has risen to `end` (share of the screen height from the top). */
-export const entering = (end = 0.5) => (el: HTMLElement) => {
-  const vh = innerHeight;
-  return clamp01((vh - el.getBoundingClientRect().top) / (vh * (1 - end)));
-};
+export const entering =
+  (end = 0.5) =>
+  (el: HTMLElement) => {
+    const vh = innerHeight;
+    return clamp01((vh - el.getBoundingClientRect().top) / (vh * (1 - end)));
+  };

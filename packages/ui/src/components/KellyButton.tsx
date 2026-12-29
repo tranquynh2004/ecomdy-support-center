@@ -16,12 +16,7 @@ type AsLink = CommonProps & AnchorHTMLAttributes<HTMLAnchorElement> & { href: st
 export type KellyButtonProps = AsButton | AsLink;
 
 function buttonClassName(variant: KellyButtonVariant, fullWidth: boolean, className?: string) {
-  return [
-    'kelly-button',
-    `kelly-button--${variant}`,
-    fullWidth && 'kelly-button--full',
-    className,
-  ]
+  return ['kelly-button', `kelly-button--${variant}`, fullWidth && 'kelly-button--full', className]
     .filter(Boolean)
     .join(' ');
 }
