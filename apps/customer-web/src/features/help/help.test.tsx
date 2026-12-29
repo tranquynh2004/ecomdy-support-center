@@ -62,7 +62,9 @@ describe('help api', () => {
       json({ data: [summary('b')], meta: { nextCursor: null, hasMore: false } }),
     );
     expect((await listArticles()).map((item) => item.id)).toEqual(['a', 'b']);
-    expect(fetchMock.mock.calls[0]![0]).toMatch(/\/api\/v1\/public\/help\/articles\?limit=100&sort=order$/);
+    expect(fetchMock.mock.calls[0]![0]).toMatch(
+      /\/api\/v1\/public\/help\/articles\?limit=100&sort=order$/,
+    );
     expect(fetchMock.mock.calls[0]![1]).toMatchObject({
       credentials: 'omit',
       next: { revalidate: 300 },
