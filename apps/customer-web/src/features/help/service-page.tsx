@@ -1,5 +1,6 @@
 import type { HelpArticleSummary } from '@ecomdy/contracts';
 import Link from 'next/link';
+import { ChatFrame } from '../chat/ChatFrame';
 import { SearchableList } from './search';
 import s from './service-page.module.css';
 
@@ -36,9 +37,12 @@ export function ServicePage({
           articles={articles}
           category={category}
           initialQuery={initialQuery}
-          label={category ? `Search in ${title}` : 'Search help articles'}
+          label={category ? `Search in ${title}` : 'Search articles…'}
         />
       </div>
+      <aside className={s.side}>
+        <ChatFrame variant="compact" trigger="ask-card" />
+      </aside>
     </div>
   );
 }

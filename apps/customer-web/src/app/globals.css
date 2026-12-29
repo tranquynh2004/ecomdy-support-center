@@ -28,3 +28,86 @@ body {
   margin: 0 auto;
   padding: var(--space-8) var(--space-6);
 }
+
+::view-transition-group(hero-chat),
+::view-transition-group(hero-box),
+::view-transition-old(hero-chat),
+::view-transition-new(hero-chat),
+::view-transition-old(hero-box),
+::view-transition-new(hero-box) {
+  animation-duration: 480ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+::view-transition-group(hero-chat) {
+  overflow: clip;
+  border-radius: 24px;
+}
+::view-transition-group(hero-box) {
+  z-index: 2;
+}
+::view-transition-old(hero-chat) {
+  animation-name: hc-out;
+  animation-duration: 200ms;
+}
+::view-transition-new(hero-chat) {
+  animation-name: hc-in;
+  animation-delay: 120ms;
+  animation-duration: 360ms;
+  animation-fill-mode: both;
+}
+::view-transition-old(hero-box),
+::view-transition-new(hero-box) {
+  animation-duration: 240ms;
+  height: 100%;
+  object-fit: cover;
+  object-position: left top;
+}
+::view-transition-group(hero-box) {
+  overflow: clip;
+  border-radius: 16px;
+}
+::view-transition-group(hero-send),
+::view-transition-group(hero-status) {
+  z-index: 3;
+  animation-duration: 480ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+::view-transition-old(hero-send),
+::view-transition-new(hero-send),
+::view-transition-old(hero-status),
+::view-transition-new(hero-status) {
+  animation-duration: 240ms;
+  height: 100%;
+}
+::view-transition-old(hero-status),
+::view-transition-new(hero-status) {
+  width: auto;
+  height: auto;
+  object-fit: none;
+}
+::view-transition-old(hero-below) {
+  animation: hc-out 200ms ease-out both;
+}
+::view-transition-new(hero-below) {
+  animation: hc-fade 360ms 120ms ease-out both;
+}
+::view-transition-group(hero-below) {
+  animation-duration: 480ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+@keyframes hc-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes hc-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes hc-fade {
+  from {
+    opacity: 0;
+  }
+}

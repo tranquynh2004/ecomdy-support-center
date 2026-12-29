@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, type Ref } from 'react';
-import s from './HidyMascot.module.css';
+import s from './hidy-mascot.module.css';
 
 /**
  * The HiDY robot (vector redraw of the mascot in the Ecomdy login picture, the same one as in the

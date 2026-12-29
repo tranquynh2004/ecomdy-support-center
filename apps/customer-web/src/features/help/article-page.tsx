@@ -1,6 +1,8 @@
 import type { HelpArticleDetail, HelpCategory } from '@ecomdy/contracts';
 import { Button } from '@ecomdy/ui';
 import Link from 'next/link';
+import { ChatFrame } from '../chat/ChatFrame';
+import feedbackStyles from './article-feedback.module.css';
 import s from './article-page.module.css';
 import { ArrowRightIcon, SparklesIcon, ThumbsDownIcon, ThumbsUpIcon, TopicIcon } from './icons';
 import { headingsOf, Markdown, readMinutes } from './markdown';
@@ -15,12 +17,12 @@ const formatDate = (iso: string) =>
 
 function Feedback() {
   return (
-    <section className={s.feedback} aria-labelledby="feedback">
-      <div className={s.feedbackText}>
-        <h2 id="feedback" className={s.feedbackTitle}>
+    <section className={feedbackStyles.feedback} aria-labelledby="feedback">
+      <div className={feedbackStyles.feedbackText}>
+        <h2 id="feedback" className={feedbackStyles.feedbackTitle}>
           Did this answer your question?
         </h2>
-        <p className={s.feedbackSub} id="feedback-note">
+        <p className={feedbackStyles.feedbackSub} id="feedback-note">
           Feedback isn’t available yet.
         </p>
       </div>
@@ -100,6 +102,9 @@ export function ArticlePage({
           </nav>
         )}
         <Feedback />
+        <div className={s.mobileAsk}>
+          <ChatFrame variant="article" trigger="ask-card" />
+        </div>
       </article>
       <aside className={s.side} aria-label="More on this article">
         <nav aria-labelledby="toc-title">
@@ -116,6 +121,7 @@ export function ArticlePage({
             ))}
           </ol>
         </nav>
+        <ChatFrame variant="article" trigger="ask-card" />
         <nav aria-labelledby="topics-side">
           <p id="topics-side" className={s.sideLabel}>
             Help topics

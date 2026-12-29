@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { env } from '../../lib/env';
+import { KellySiteLayout } from '../../components/layout/KellySiteLayout';
 
 export const metadata: Metadata = {
   title: {
@@ -11,17 +11,5 @@ export const metadata: Metadata = {
 };
 
 export default function HelpLayout({ children }: { children: ReactNode }) {
-  return (
-    <>
-      <header className="site-header">
-        <Link href="/help" className="site-name">
-          {env.NEXT_PUBLIC_ASSISTANT_NAME}
-        </Link>
-        <nav aria-label="Main">
-          <Link href="/help/articles">Help articles</Link>
-        </nav>
-      </header>
-      <main>{children}</main>
-    </>
-  );
+  return <KellySiteLayout>{children}</KellySiteLayout>;
 }

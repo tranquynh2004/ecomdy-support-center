@@ -129,6 +129,7 @@
   padding: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(var(--faq-rows), 1fr);
   grid-auto-flow: column;
   gap: var(--space-3) var(--space-3); /* 12px between rows */
   grid-auto-rows: 1fr; /* every card as tall as the tallest, so the rows line up */
@@ -205,6 +206,7 @@
   }
   .heroQuestions {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
     grid-auto-flow: row;
   }
 }
@@ -250,15 +252,4 @@
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
   border-radius: 4px;
-}
-.heroInner {
-  max-width: 880px;
-  margin: 0 auto;
-  display: grid;
-  gap: var(--space-6);
-}
-.heroTitle {
-  margin: 0;
-  text-align: center;
-  font-size: clamp(var(--text-h1), 5vw, var(--text-hero));
 }
