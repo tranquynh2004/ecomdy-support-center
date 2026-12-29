@@ -1,0 +1,38 @@
+/* The HiDY mascot as the assistant's avatar. --s = box size; the mascot fills the width, centred. */
+.bot {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: var(--s); height: var(--s);
+}
+/* Ground shadow: a soft oval under the mascot that shrinks as it floats up. */
+.bot::after {
+  content: ""; position: absolute; left: 22%; right: 22%; bottom: calc(var(--s) * 0.02); height: calc(var(--s) * 0.1);
+  border-radius: 50%; background: rgb(184 0 43 / 0.25); filter: blur(calc(var(--s) * 0.05));
+  animation: bot-ground 3.6s ease-in-out infinite;
+}
+@keyframes bot-ground { 50% { transform: scaleX(0.8); opacity: 0.6; } }
+
+.float { position: relative; z-index: 1; display: block; width: 100%; animation: bot-float 3.6s ease-in-out infinite; }
+.float > svg { display: block; }
+@keyframes bot-float { 50% { transform: translateY(calc(var(--s) * -0.05)); } }
+
+/* Halo: blurred Ecomdy red behind the mascot (no blue: user, 2026-12-17) */
+.glow::before {
+  /* Kept close to the mascot (user, 2026-12-17: "reduce proximity of red glow"). */
+  content: ""; position: absolute; inset: 4%; z-index: 0; border-radius: 50%;
+  background: radial-gradient(circle at 50% 55%, rgb(255 0 59 / 0.28), rgb(255 0 59 / 0.08) 50%, transparent 70%);
+  filter: blur(calc(var(--s) * 0.1));
+}
+
+/* Eyes: a quick blink every few seconds; each eye squashes around its own centre. */
+.eyes { animation: bot-blink 4.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.eyes rect { transform-box: fill-box; transform-origin: center; }
+.eyes.following { animation: none; will-change: transform; }
+@keyframes bot-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.12); } }
+
+.bot::after, .glow::before { transition: opacity 250ms ease-out; }
+.resting .float, .resting .eyes, .resting::after { animation: none; }
+.resting::after, .resting.glow::before { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .eyes, .float, .bot::after { animation: none; }
+}

@@ -1,5 +1,9 @@
 import type { HelpArticleSummary, HelpCategory } from '@ecomdy/contracts';
 import Link from 'next/link';
+import { HomeReady } from './HomeReady';
+import { Reveal } from './Reveal';
+import { VideoSection, WhyEcomdy } from './Promo';
+import chat from './chat-attachment.module.css';
 import s from './help-home.module.css';
 import sections from './home-sections.module.css';
 import { ArrowRightIcon, ChevronRightIcon, ClockIcon, SparklesIcon, TopicIcon } from './icons';
@@ -193,10 +197,18 @@ export function HelpHome({ categories, articles, popular }: HelpHomeProps) {
 
   return (
     <>
+      <HomeReady />
       <div className={s.hero}>
         <div className={s.heroInner}>
           <h1 className={s.heroTitle}>How can we help?</h1>
           <HomeSearch />
+          <div className={chat.attachment}>
+            <p>Need more help?</p>
+            <button type="button" disabled>
+              Chat support coming soon
+            </button>
+            <Link href="/help/articles">Browse help articles</Link>
+          </div>
           {faq.length > 0 && (
             <section aria-labelledby="popular" className={s.heroPopular}>
               <div className={s.heroPopularHead}>
@@ -242,11 +254,17 @@ export function HelpHome({ categories, articles, popular }: HelpHomeProps) {
           />
         </section>
       </div>
+      <div className={`${s.band} ${s.bandGrey}`}>
+        <div className={s.bandInner}>
+          <VideoSection />
+        </div>
+      </div>
+      <WhyEcomdy />
       {newCustomer && newArticles.length > 0 && (
         <div className={s.band}>
-          <div className={s.bandInner}>
+          <Reveal className={s.bandInner} stagger>
             <NewToEcomdy category={newCustomer} articles={newArticles} />
-          </div>
+          </Reveal>
         </div>
       )}
     </>

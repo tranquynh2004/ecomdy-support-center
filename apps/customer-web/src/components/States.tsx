@@ -1,4 +1,4 @@
-import s from './States.module.css';
+import s from './states.module.css';
 
 /** Grey skeleton blocks. Screen readers hear "Loading…" instead of the blocks. */
 export function Skeleton({

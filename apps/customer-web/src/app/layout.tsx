@@ -9,13 +9,13 @@ import { SITE_NAME } from '@/brand';
 const inter = Inter({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
-  variable: '--font-inter',
+  variable: '--font-body',
   display: 'swap',
 });
 const montserrat = Montserrat({
   subsets: ['latin'],
   weight: ['300', '400', '600', '700', '800'],
-  variable: '--font-montserrat',
+  variable: '--font-heading',
   display: 'swap',
 });
 
@@ -26,8 +26,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${montserrat.variable}`}>
-      <body>{children}</body>
+    <html lang="en">
+      <body className={`${inter.variable} ${montserrat.variable}`}>{children}</body>
     </html>
   );
 }

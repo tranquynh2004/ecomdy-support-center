@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import logo from '@/assets/ecomdy-media-logo.svg';
 import { SITE_NAME } from '@/brand';
 import { HidyMascot } from '@/components/mascot/HidyMascot';
-import s from './Site.module.css';
+import s from './site.module.css';
 
 // Only links to sections that exist. "How it works" and "Why Ecomdy" return with the promo slice (U5).
 const LINKS = [

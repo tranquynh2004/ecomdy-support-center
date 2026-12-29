@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import s from './SiteFooter.module.css';
+import s from './site-footer.module.css';
 
 /**
  * Site footer: the standard Ecomdy footer, copied exactly from Ecomdy Market Tools (market-tool.ecomdymedia.com,
