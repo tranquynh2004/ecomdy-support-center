@@ -70,3 +70,10 @@
 - Port JSX/CSS của ServicePage, ArticleList và ArticlePage; giữ fetching/API hiện có, category từ `HelpCategory`, bài chi tiết dùng `related[]`.
 - Port not-found trong Help, tái sử dụng tìm kiếm API; chat/feedback chưa có endpoint vẫn disabled hoặc không hiển thị.
 - Field không có trong summary API (như body/read-time) không được dựng giả; CSS Module port giữ nguyên nội dung và tên file kebab-case.
+
+## GĐ2c — hoàn tất
+
+- Port vỏ HeroChat, AskBox và khung chat dùng chung cho Help home, service và bài viết.
+- Input và nút gửi luôn disabled, trạng thái chat chưa sẵn sàng hiển thị rõ; không port engine, history, mock, appeal hoặc tin nhắn giả.
+- Giữ nguyên HomeSearch và SearchableList đang gọi API thật. CSS Module lấy từ Kelly với tên kebab-case; selector `:global(...)` và keyframes liên quan đặt trong `globals.css`.
+- Không chạy install/build/dev/test/lint/typecheck theo giới hạn của task.

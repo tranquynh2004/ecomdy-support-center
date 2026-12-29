@@ -1,5 +1,6 @@
 import type { HelpArticleSummary } from '@ecomdy/contracts';
 import Link from 'next/link';
+import { ChatFrame } from '../chat/ChatFrame';
 import { SearchableList } from './search';
 import s from './service-page.module.css';
 
@@ -36,24 +37,11 @@ export function ServicePage({
           articles={articles}
           category={category}
           initialQuery={initialQuery}
-          label={category ? `Search in ${title}` : 'Search help articles'}
+          label={category ? `Search in ${title}` : 'Search articles…'}
         />
       </div>
-      <aside className={s.side} aria-labelledby="cant-find">
-        <div className={s.askHead}>
-          <div>
-            <h2 id="cant-find" className={s.askTitle}>
-              Need more help?
-            </h2>
-            <p className={s.askSub}>Chat support is not available yet.</p>
-          </div>
-        </div>
-        <button type="button" className={s.askButton} disabled aria-describedby="chat-unavailable">
-          Chat support coming soon
-        </button>
-        <span id="chat-unavailable" className="sr-only">
-          Chat support is not available yet.
-        </span>
+      <aside className={s.side}>
+        <ChatFrame variant="compact" trigger="ask-card" />
       </aside>
     </div>
   );
