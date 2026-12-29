@@ -39,6 +39,22 @@ export function ServicePage({
           label={category ? `Search in ${title}` : 'Search help articles'}
         />
       </div>
+      <aside className={s.side} aria-labelledby="cant-find">
+        <div className={s.askHead}>
+          <div>
+            <h2 id="cant-find" className={s.askTitle}>
+              Need more help?
+            </h2>
+            <p className={s.askSub}>Chat support is not available yet.</p>
+          </div>
+        </div>
+        <button type="button" className={s.askButton} disabled aria-describedby="chat-unavailable">
+          Chat support coming soon
+        </button>
+        <span id="chat-unavailable" className="sr-only">
+          Chat support is not available yet.
+        </span>
+      </aside>
     </div>
   );
 }

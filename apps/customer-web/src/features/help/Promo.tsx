@@ -55,8 +55,14 @@ export function VideoSection() {
   // the heading rises out of a blur, the video card glides up and grows, the step panels slide in one after
   // another and the progress track draws down. Reduced motion: shown straight away.
   const root = useRef<HTMLElement>(null);
-  const [entered, setEntered] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [entered, setEntered] = useState(false);
+  const [ready, setReady] = useState(false);
   useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setEntered(true);
+      setReady(true);
+      return;
+    }
     const el = root.current;
     if (entered || !el) return;
     const io = new IntersectionObserver(([entry]) => {
@@ -67,7 +73,6 @@ export function VideoSection() {
   }, [entered]);
   // The video starts as its card begins to appear (still faded), so the still picture never flashes before
   // playback swaps it for the first frame, and the video opening plays while the card grows. At once with reduced motion.
-  const [ready, setReady] = useState(entered);
   useEffect(() => {
     if (!entered || ready) return;
     const t = window.setTimeout(() => setReady(true), 300);
@@ -365,8 +370,9 @@ const WATER_COLORS = ["#7fb0ff", "#8fd8f5", "#6ea0ff", "#22d3ee", "#c2d8ff", "#0
 function WaterGlow() {
   const box = useRef<HTMLDivElement>(null);
   const [onScreen, setOnScreen] = useState(false);
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const [still, setStill] = useState(false);
   useEffect(() => {
+    setStill(matchMedia("(prefers-reduced-motion: reduce)").matches);
     const el = box.current;
     if (!el) return;
     const io = new IntersectionObserver(([entry]) => {
@@ -451,8 +457,12 @@ export function WhyEcomdy() {
 /** Plays once when the element is 40% on screen (reduced motion: straight away). */
 function useInViewOnce<T extends HTMLElement>() {
   const ref = useRef<T>(null);
-  const [shown, setShown] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [shown, setShown] = useState(false);
   useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setShown(true);
+      return;
+    }
     const el = ref.current;
     if (shown || !el) return;
     const io = new IntersectionObserver(([entry]) => {

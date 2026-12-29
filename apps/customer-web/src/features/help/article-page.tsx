@@ -1,6 +1,7 @@
 import type { HelpArticleDetail, HelpCategory } from '@ecomdy/contracts';
 import { Button } from '@ecomdy/ui';
 import Link from 'next/link';
+import feedbackStyles from './article-feedback.module.css';
 import s from './article-page.module.css';
 import { ArrowRightIcon, SparklesIcon, ThumbsDownIcon, ThumbsUpIcon, TopicIcon } from './icons';
 import { headingsOf, Markdown, readMinutes } from './markdown';
@@ -15,12 +16,12 @@ const formatDate = (iso: string) =>
 
 function Feedback() {
   return (
-    <section className={s.feedback} aria-labelledby="feedback">
-      <div className={s.feedbackText}>
-        <h2 id="feedback" className={s.feedbackTitle}>
+    <section className={feedbackStyles.feedback} aria-labelledby="feedback">
+      <div className={feedbackStyles.feedbackText}>
+        <h2 id="feedback" className={feedbackStyles.feedbackTitle}>
           Did this answer your question?
         </h2>
-        <p className={s.feedbackSub} id="feedback-note">
+        <p className={feedbackStyles.feedbackSub} id="feedback-note">
           Feedback isn’t available yet.
         </p>
       </div>

@@ -64,3 +64,9 @@
 - Chat chỉ là điểm gắn disabled; không chuyển engine, history hay mock. Vị trí cuộn không được lưu qua lần tải lại.
 - Thêm dependency shader đã duyệt vào customer-web; không chạy install. Không đổi route config, API hoặc package ngoài phạm vi.
 - Kiểm tra GĐ1 cũng thấy Inter ở admin layout chưa nối qua `--font-body`; không sửa vì phạm vi GĐ2a chỉ cho phép ghi trong customer-web.
+
+## GĐ2b — hoàn tất
+
+- Port JSX/CSS của ServicePage, ArticleList và ArticlePage; giữ fetching/API hiện có, category từ `HelpCategory`, bài chi tiết dùng `related[]`.
+- Port not-found trong Help, tái sử dụng tìm kiếm API; chat/feedback chưa có endpoint vẫn disabled hoặc không hiển thị.
+- Field không có trong summary API (như body/read-time) không được dựng giả; CSS Module port giữ nguyên nội dung và tên file kebab-case.
