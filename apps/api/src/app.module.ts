@@ -9,6 +9,7 @@ import { CORE } from './bootstrap/tokens';
 import { getEnv } from './config/env';
 import { HealthController } from './health/health.controller';
 import { HelpModule } from './help/help.module';
+import { PublicChatModule } from './public-chat/public-chat.module';
 import { SecurityModule } from './security/security';
 import { StaffReadModule } from './staff/staff-read.module';
 import { WebhooksModule } from './webhooks/webhooks';
@@ -37,6 +38,7 @@ const REQUEST_ID = /^[A-Za-z0-9-]{8,64}$/;
     InfrastructureModule,
     AuthModule,
     HelpModule,
+    PublicChatModule,
     StaffReadModule,
     SecurityModule.forRoot({
       inject: [CORE],

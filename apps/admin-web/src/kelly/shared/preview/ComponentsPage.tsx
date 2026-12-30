@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArticleCard, Button, ChatLog, ChatMessage, Chip, Input } from '../components';
-import { api } from '../api';
-import type { Article } from '../types';
+import { apiFetch } from '@/lib/api-client';
+import { helpArticlesResponseSchema, type HelpArticleSummary } from '@ecomdy/contracts';
 
 /** /components: every shared component and state in one place, for Kelly and Bel to check. */
 export function ComponentsPage() {
-  const [articles, setArticles] = useState<Article[]>([]);
+  const [articles, setArticles] = useState<HelpArticleSummary[]>([]);
   const [articleError, setArticleError] = useState(false);
   useEffect(() => {
     let active = true;
-    void api.listArticles().then(
-      (items) => {
-        if (active) setArticles(items);
+    void apiFetch('/public/help/articles?limit=1', helpArticlesResponseSchema).then(
+      ({ data }) => {
+        if (active) setArticles(data);
       },
       () => {
         if (active) setArticleError(true);

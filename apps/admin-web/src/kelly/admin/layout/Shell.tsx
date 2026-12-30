@@ -29,7 +29,7 @@ import { isAway, setAway } from '../lib/presence';
 import { hasUnsaved, setUnsaved, teamWithLocal, unsavedPage } from '../lib/settings';
 import { isShownTo, requestPath, toRow, type InboxRow } from '../lib/requests';
 import { addRecent } from '../lib/search';
-import { isRead, markRead, notificationsFor } from '../lib/notifications';
+import type { Notice } from '../lib/notifications';
 import { NotificationBell } from '../components/NotificationBell';
 import type { Session } from '../lib/session';
 import { clearJustSignedIn, isJustSignedIn } from '../lib/welcome';
@@ -132,7 +132,7 @@ export function Shell({
   const [team, setTeam] = useState<Agent[]>([]);
   // This side's requests, for the bell (worked out in lib/notifications: only your own, never the other side's).
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [, setReadTick] = useState(0); // re-render after "read" changes
+  const [notices, setNotices] = useState<Notice[]>([]);
   /** The signed-in person's organisation: the partner's name, or "Ecomdy" (Ecomdy's own door only). */
   const orgName = 'Ecomdy';
   useEffect(() => {
@@ -217,6 +217,34 @@ export function Shell({
     };
   }, [version]);
 
+  useEffect(() => {
+    let live = true;
+    let reportedFailure = false;
+    const refresh = () => {
+      void api.listNotifications().then(
+        (items) => {
+          if (!live) return;
+          setNotices(items);
+          reportedFailure = false;
+        },
+        (error: unknown) => {
+          if (!live || reportedFailure) return;
+          reportedFailure = true;
+          showToast({
+            kind: 'error',
+            content: error instanceof Error ? error.message : 'Notifications could not be loaded.',
+          });
+        },
+      );
+    };
+    refresh();
+    const timer = setInterval(refresh, 15_000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [version]);
+
   // The team for the user menu: same side only (a partner's own people, or Ecomdy staff). Never the other side.
   useEffect(() => {
     let live = true;
@@ -248,7 +276,6 @@ export function Shell({
     };
   };
   const roleWord = session.role === 'admin' ? 'Admin' : 'Agent';
-  const notices = notificationsFor(me, conversations.map(withLocal), team);
   // Ctrl+K searches the same live rows as the tables: only what this side may see (never another partner's).
   const searchable =
     countData === 'failed'
@@ -474,19 +501,36 @@ export function Shell({
             <div className={s.topRight}>
               <NotificationBell
                 notices={notices}
-                isRead={(key) => isRead(session.agentId, key)}
+                isRead={(key) => notices.find((notice) => notice.key === key)?.isRead ?? false}
                 onOpen={(n) => {
-                  markRead(session.agentId, [n.key]);
-                  setReadTick((t) => t + 1);
+                  setNotices((items) =>
+                    items.map((notice) =>
+                      notice.key === n.key ? { ...notice, isRead: true } : notice,
+                    ),
+                  );
+                  void api.markNotificationsRead([n.key]).catch((error: unknown) =>
+                    showToast({
+                      kind: 'error',
+                      content:
+                        error instanceof Error ? error.message : 'Notification could not be marked read.',
+                    }),
+                  );
                   const c = conversations.find((x) => x.id === n.requestId);
                   navigate(c ? requestPath(me, c) : `${base}/requests/${n.requestId}`);
                 }}
                 onMarkAllRead={() => {
-                  markRead(
-                    session.agentId,
-                    notices.map((n) => n.key),
-                  );
-                  setReadTick((t) => t + 1);
+                  const unreadKeys = notices.filter((notice) => !notice.isRead).map((n) => n.key);
+                  setNotices((items) => items.map((notice) => ({ ...notice, isRead: true })));
+                  if (unreadKeys.length)
+                    void api.markNotificationsRead(unreadKeys).catch((error: unknown) =>
+                      showToast({
+                        kind: 'error',
+                        content:
+                          error instanceof Error
+                            ? error.message
+                            : 'Notifications could not be marked read.',
+                      }),
+                    );
                 }}
               />
               <UserMenu

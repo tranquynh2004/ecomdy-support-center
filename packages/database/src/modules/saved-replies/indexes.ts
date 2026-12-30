@@ -5,7 +5,11 @@ export const savedReplyIndexes: readonly IndexSpec[] = [
   {
     collection: SAVED_REPLIES,
     keys: { seedKey: 1 },
-    options: { name: 'seed_key_unique', unique: true },
+    options: {
+      name: 'seed_key_unique',
+      unique: true,
+      partialFilterExpression: { seedKey: { $type: 'string' } },
+    },
   },
   {
     collection: SAVED_REPLIES,

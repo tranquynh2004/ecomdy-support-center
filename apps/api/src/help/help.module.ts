@@ -1,6 +1,7 @@
 import {
   type CanActivate,
   Controller,
+  Body,
   type ExecutionContext,
   Get,
   Inject,
@@ -8,11 +9,19 @@ import {
   Logger,
   Module,
   Param,
+  Post,
   Query,
+  Req,
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { helpArticlesQuerySchema, helpSearchQuerySchema, helpSlugSchema } from '@ecomdy/contracts';
+import {
+  helpArticleFeedbackInputSchema,
+  helpArticlesQuerySchema,
+  helpSearchQuerySchema,
+  helpSlugSchema,
+  type HelpArticleFeedbackInput,
+} from '@ecomdy/contracts';
 import { type Core, DomainError } from '@ecomdy/core';
 import type { Request, Response } from 'express';
 type Redis = {
@@ -25,7 +34,8 @@ type Redis = {
 import type { z } from 'zod';
 import { CORE, REDIS } from '../bootstrap/tokens';
 import { getEnv } from '../config/env';
-import { PublicRoute, RateLimit } from '../security/security';
+import { PublicRoute, RateLimit, ZodValidationPipe } from '../security/security';
+import { ensureCustomerChatToken, customerTokenHash } from '../public-chat/guest-cookie';
 
 export const HELP_OPTIONS = Symbol('HELP_OPTIONS');
 
@@ -118,6 +128,28 @@ export class HelpController {
       throw new DomainError('NOT_FOUND', 'Article not found.');
     const data = await this.core.helpCenter.getArticle(slug);
     response.setHeader('Cache-Control', CACHE_READ);
+    return { data };
+  }
+
+  @Post('articles/:slug/feedback')
+  @RateLimit({ limit: 10, windowSeconds: 60 })
+  async feedback(
+    @Param('slug') slug: string,
+    @Body(new ZodValidationPipe(helpArticleFeedbackInputSchema))
+    body: HelpArticleFeedbackInput,
+    @Req() request: Request & { id?: string },
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    if (!helpSlugSchema.safeParse(slug).success)
+      throw new DomainError('NOT_FOUND', 'Article not found.');
+    const token = ensureCustomerChatToken(request, response);
+    const data = await this.core.helpCenter.submitFeedback(
+      slug,
+      customerTokenHash(token),
+      body.helpful,
+      request.id,
+    );
+    response.setHeader('Cache-Control', 'no-store');
     return { data };
   }
 }

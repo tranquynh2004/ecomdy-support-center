@@ -265,11 +265,11 @@ function VideoPlayer({
       setStill((s) => {
         if (s) {
           v.muted = false;
-          void v.play();
+          void v.play().catch(() => {});
         }
         return false;
       });
-      if (v.paused && !userPaused.current) void v.play();
+      if (v.paused && !userPaused.current) void v.play().catch(() => {});
     };
     const kinds = ['pointerdown', 'keydown', 'touchend'] as const;
     kinds.forEach((k) => window.addEventListener(k, unlock, { capture: true }));
@@ -335,7 +335,7 @@ function VideoPlayer({
       setStill(false);
       userPaused.current = false;
       v.muted = userMuted.current;
-      void v.play();
+      void v.play().catch(() => {});
       return;
     }
     // Playing muted only because the browser required it: the first click on it turns the sound on.
@@ -345,7 +345,7 @@ function VideoPlayer({
     }
     if (v.paused || v.ended) {
       userPaused.current = false;
-      void v.play();
+      void v.play().catch(() => {});
     } else {
       userPaused.current = true;
       v.pause();

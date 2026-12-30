@@ -10,7 +10,11 @@ export type ReadResource =
   | { kind: 'conversation'; partnerId: string | null; handledBy: HandledBy }
   | { kind: 'staff-assignee'; side: 'ECOMDY' | 'PARTNER'; partnerId: string | null }
   | { kind: 'saved-reply'; partnerId: string | null }
-  | { kind: 'bot-answer'; partnerId: string | null; technical: boolean; active: boolean };
+  | { kind: 'bot-answer'; partnerId: string | null; technical: boolean; active: boolean }
+  | { kind: 'urgency-rule'; partnerId: string | null }
+  | { kind: 'team-settings'; partnerId: string | null }
+  | { kind: 'appeal'; partnerId: string | null; blockedBy: 'ECOMDY' | 'PARTNER' }
+  | { kind: 'common-issues'; partnerId: null };
 
 export type Action =
   | 'READ'
@@ -22,10 +26,24 @@ export type Action =
   | 'ESCALATE'
   | 'SEND_BACK'
   | 'RESOLVE'
-  | 'UNDO_RESOLVE';
+  | 'UNDO_RESOLVE'
+  | 'DECIDE'
+  | 'CREATE'
+  | 'UPDATE'
+  | 'DELETE';
 
 export function can(principal: Principal, action: Action, resource: ReadResource): boolean {
   if (principal.type !== 'STAFF') return false;
+
+  if (resource.kind === 'appeal') {
+    const ownerSide = resource.blockedBy === principal.side;
+    const sameScope =
+      principal.side === 'ECOMDY'
+        ? resource.blockedBy === 'ECOMDY'
+        : resource.partnerId === scopeOf(principal).partnerId;
+    if (action === 'READ') return sameScope && ownerSide;
+    return action === 'DECIDE' && sameScope && ownerSide && principal.role === 'ADMIN';
+  }
 
   if (resource.kind === 'staff-assignee') {
     const sameTeam =
@@ -39,16 +57,23 @@ export function can(principal: Principal, action: Action, resource: ReadResource
   }
 
   if (resource.kind !== 'conversation') {
-    if (action !== 'READ') return false;
-    if (principal.side === 'PARTNER')
+    const sameScope = resource.partnerId === scopeOf(principal).partnerId;
+    if (action === 'READ') {
+      if (sameScope) return true;
       return (
-        resource.partnerId === principal.partnerId ||
-        (resource.kind === 'bot-answer' &&
-          resource.partnerId === null &&
-          resource.technical &&
-          resource.active)
+        principal.side === 'PARTNER' &&
+        resource.kind === 'bot-answer' &&
+        resource.partnerId === null &&
+        resource.technical &&
+        resource.active
       );
-    return resource.partnerId === null;
+    }
+    return (
+      sameScope &&
+      principal.role === 'ADMIN' &&
+      (action === 'CREATE' || action === 'UPDATE' || action === 'DELETE') &&
+      !(resource.kind === 'bot-answer' && resource.technical && principal.side !== 'ECOMDY')
+    );
   }
 
   const canRead =

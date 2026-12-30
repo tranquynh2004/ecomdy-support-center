@@ -16,6 +16,10 @@ import type {
   ConversationFilters,
   ConversationMutation,
   ConversationRepository,
+  CustomerConversationMutation,
+  CustomerConversationQuery,
+  CommonIssueAggregate,
+  MostAskedAggregate,
 } from './domain';
 import type { AuditService } from '../audit';
 import type { OutboxService } from '../outbox';
@@ -264,6 +268,196 @@ export function createMongoConversationRepository(deps: {
     });
   }
 
+  async function mutateCustomer(
+    tokenHash: string,
+    mutation: CustomerConversationMutation,
+    requestId?: string,
+  ): Promise<ConversationDoc> {
+    if (!/^[a-f0-9]{64}$/.test(tokenHash))
+      throw new DomainError('UNAUTHENTICATED', 'Guest chat access is required.');
+
+    return withTransaction(deps.mongo, async (session) => {
+      const now = deps.now();
+      let conversation: ConversationDoc;
+      let conversationId: ObjectId;
+      let messagesToInsert: MessageDoc[] = [];
+      let action: string;
+
+      if (mutation.type === 'CREATE') {
+        conversationId = new ObjectId();
+        const transferred = mutation.botAnswer === null;
+        conversation = {
+          _id: conversationId,
+          seedKey: `runtime:${conversationId.toHexString()}`,
+          title: mutation.text.slice(0, 120),
+          summary: mutation.text.slice(0, 500),
+          customer: { email: '', knownAccount: false, productIds: [] },
+          productId: null,
+          partnerId: null,
+          partnerName: null,
+          handledBy: 'ECOMDY',
+          urgency: 'NORMAL',
+          replyTimeHours: 4,
+          escalation: null,
+          entry: 'WEBSITE',
+          status: transferred ? 'WAITING_FOR_TEAM' : 'BOT_ANSWERING',
+          issueType: mutation.appealOffer ? 'ACCOUNT_BLOCKED' : null,
+          assigneeId: null,
+          appealId: null,
+          customerTokenHash: tokenHash,
+          createdAt: now,
+          updatedAt: now,
+        };
+        messagesToInsert = [
+          customerMessage(conversationId, mutation.text, now),
+          botMessage(
+            conversationId,
+            mutation.botAnswer ?? "I couldn't find a matching answer. I've passed this to the support team.",
+            now,
+          ),
+        ];
+        await conversations.insertOne(conversation, { session });
+        action = 'conversation.customer_created';
+      } else {
+        const current = await conversations.findOne(
+          { _id: mutation.conversationId, customerTokenHash: tokenHash },
+          { session },
+        );
+        if (!current) throw new DomainError('NOT_FOUND', 'Conversation not found.');
+        conversationId = current._id;
+        conversation = current;
+        if (
+          (mutation.type === 'HANDOFF' && current.status === 'WAITING_FOR_TEAM') ||
+          (mutation.type === 'RESOLVE' && current.status === 'SOLVED')
+        )
+          return current;
+        if (mutation.type === 'RATE' && current.customerRating?.done) {
+          const sameRating =
+            current.customerRating.stars === mutation.stars &&
+            current.customerRating.comment === mutation.comment &&
+            current.customerRating.done === mutation.done;
+          if (sameRating) return current;
+          throw new DomainError('INVALID_STATE_TRANSITION', 'This rating has already been submitted.');
+        }
+        const set: Partial<ConversationDoc> = { updatedAt: now };
+        let nextStatus = current.status;
+
+        if (mutation.type === 'SEND') {
+          if (current.status === 'SOLVED' || current.status === 'CLOSED')
+            throw new DomainError('INVALID_STATE_TRANSITION', 'This conversation is resolved.');
+          messagesToInsert.push(customerMessage(conversationId, mutation.text, now));
+          if (current.status === 'BOT_ANSWERING') {
+            if (mutation.appealOffer) set.issueType = 'ACCOUNT_BLOCKED';
+            if (mutation.botAnswer) messagesToInsert.push(botMessage(conversationId, mutation.botAnswer, now));
+            else {
+              messagesToInsert.push(
+                botMessage(
+                  conversationId,
+                  "I couldn't find a matching answer. I've passed this to the support team.",
+                  now,
+                ),
+              );
+              nextStatus = 'WAITING_FOR_TEAM';
+            }
+          } else if (current.status === 'TEAM_REPLIED' || current.status === 'WAITING_FOR_CUSTOMER') {
+            nextStatus = 'WAITING_FOR_TEAM';
+          }
+          action = 'conversation.customer_message_created';
+        } else if (mutation.type === 'HANDOFF') {
+          if (current.status !== 'BOT_ANSWERING')
+            throw new DomainError('INVALID_STATE_TRANSITION', 'This conversation cannot be handed off.');
+          messagesToInsert.push(
+            botMessage(conversationId, "I've passed this to the support team. They'll reply here.", now),
+          );
+          nextStatus = 'WAITING_FOR_TEAM';
+          action = 'conversation.customer_handed_off';
+        } else if (mutation.type === 'RESOLVE') {
+          if (current.status === 'SOLVED' || current.status === 'CLOSED')
+            throw new DomainError('INVALID_STATE_TRANSITION', 'This conversation is already resolved.');
+          set.resolvedFromStatus = current.status;
+          nextStatus = 'SOLVED';
+          action = 'conversation.customer_resolved';
+        } else {
+          if (current.status !== 'SOLVED')
+            throw new DomainError('INVALID_STATE_TRANSITION', 'Resolve the conversation before rating it.');
+          set.customerRating = {
+            stars: mutation.stars,
+            comment: mutation.comment,
+            done: mutation.done,
+            submittedAt: now,
+          };
+          action = 'conversation.customer_rated';
+        }
+
+        if (mutation.type !== 'RATE') set.status = nextStatus;
+        const changed = await conversations.updateOne(
+          {
+            _id: conversationId,
+            customerTokenHash: tokenHash,
+            status: current.status,
+            updatedAt: current.updatedAt,
+          },
+          { $set: set, $inc: { version: 1 } },
+          { session },
+        );
+        if (changed.modifiedCount !== 1)
+          throw new DomainError('CONFLICT', 'Conversation changed. Reload and try again.');
+      }
+
+      if (messagesToInsert.length > 0) await messages.insertMany(messagesToInsert, { session });
+      await deps.audit.record(
+        {
+          actor: { type: 'SYSTEM', id: 'PUBLIC_CUSTOMER' },
+          action,
+          entity: { type: 'conversation', id: conversationId.toHexString() },
+          ...(requestId ? { requestId } : {}),
+          metadata: {
+            ...(mutation.type === 'CREATE' ? { status: conversation.status } : {}),
+            ...(mutation.type === 'RATE' ? { stars: mutation.stars, done: mutation.done } : {}),
+          },
+        },
+        session,
+      );
+      await deps.outbox.enqueue(session, {
+        type: action,
+        payload: { conversationId: conversationId.toHexString() },
+      });
+
+      const saved = await conversations.findOne(
+        { _id: conversationId, customerTokenHash: tokenHash },
+        { session },
+      );
+      if (!saved) throw new DomainError('NOT_FOUND', 'Conversation not found.');
+      return saved;
+    });
+  }
+
+  function customerMessage(conversationId: ObjectId, text: string, sentAt: Date): MessageDoc {
+    const id = new ObjectId();
+    return {
+      _id: id,
+      seedKey: `runtime:${id.toHexString()}`,
+      conversationId,
+      from: 'CUSTOMER',
+      text,
+      sentAt,
+      visibility: 'PUBLIC',
+    };
+  }
+
+  function botMessage(conversationId: ObjectId, text: string, sentAt: Date): MessageDoc {
+    const id = new ObjectId();
+    return {
+      _id: id,
+      seedKey: `runtime:${id.toHexString()}`,
+      conversationId,
+      from: 'BOT',
+      text,
+      sentAt,
+      visibility: 'PUBLIC',
+    };
+  }
+
   return {
     async list(scope, filters) {
       return conversations
@@ -276,6 +470,72 @@ export function createMongoConversationRepository(deps: {
     async findVisible(scope, id) {
       return conversations.findOne({ $and: [conversationScopeFilter(scope), { _id: id }] });
     },
+    async listCustomer(tokenHash: string, query: CustomerConversationQuery) {
+      if (!/^[a-f0-9]{64}$/.test(tokenHash))
+        throw new DomainError('UNAUTHENTICATED', 'Guest chat access is required.');
+      const cursor = decodeUpdatedCursor(query.cursor);
+      return conversations
+        .find({
+          customerTokenHash: tokenHash,
+          ...(cursor
+            ? {
+                $or: [
+                  { updatedAt: { $lt: cursor.updatedAt } },
+                  { updatedAt: cursor.updatedAt, _id: { $lt: cursor.id } },
+                ],
+              }
+            : {}),
+        })
+        .sort({ updatedAt: -1, _id: -1 })
+        .limit(query.limit + 1)
+        .toArray();
+    },
+    async findCustomer(tokenHash: string, id: ObjectId) {
+      if (!/^[a-f0-9]{64}$/.test(tokenHash))
+        throw new DomainError('UNAUTHENTICATED', 'Guest chat access is required.');
+      return conversations.findOne({ _id: id, customerTokenHash: tokenHash });
+    },
+    async attachCustomerAppeal(tokenHash, conversationId, appealId, requestId) {
+      if (!/^[a-f0-9]{64}$/.test(tokenHash))
+        throw new DomainError('UNAUTHENTICATED', 'Guest chat access is required.');
+      await withTransaction(deps.mongo, async (session) => {
+        const current = await conversations.findOne(
+          { _id: conversationId, customerTokenHash: tokenHash },
+          { session },
+        );
+        if (!current) throw new DomainError('NOT_FOUND', 'Conversation not found.');
+        if (current.appealId?.equals(appealId)) return;
+        if (current.appealId) throw new DomainError('CONFLICT', 'A different appeal is already attached.');
+        const now = deps.now();
+        const changed = await conversations.updateOne(
+          {
+            _id: conversationId,
+            customerTokenHash: tokenHash,
+            appealId: null,
+            updatedAt: current.updatedAt,
+          },
+          { $set: { appealId, updatedAt: now }, $inc: { version: 1 } },
+          { session },
+        );
+        if (changed.modifiedCount !== 1)
+          throw new DomainError('CONFLICT', 'Conversation changed. Reload and try again.');
+        await deps.audit.record(
+          {
+            actor: { type: 'SYSTEM', id: 'PUBLIC_CUSTOMER' },
+            action: 'conversation.appeal_attached',
+            entity: { type: 'conversation', id: conversationId.toHexString() },
+            ...(requestId ? { requestId } : {}),
+            metadata: { appealId: appealId.toHexString() },
+          },
+          session,
+        );
+        await deps.outbox.enqueue(session, {
+          type: 'conversation.appeal_attached',
+          payload: { conversationId: conversationId.toHexString(), appealId: appealId.toHexString() },
+        });
+      });
+    },
+    mutateCustomer,
 
     async listMessages(conversationId, limit) {
       const docs = await messages
@@ -287,6 +547,164 @@ export function createMongoConversationRepository(deps: {
         messages: docs.slice(0, limit).reverse(),
         hasMore: docs.length > limit,
       };
+    },
+    async listSearchTexts(conversationIds) {
+      if (conversationIds.length === 0) return new Map();
+      const rows = await messages
+        .aggregate<{ _id: ObjectId; text: string }>([
+          {
+            $match: {
+              conversationId: { $in: conversationIds },
+              visibility: { $ne: 'INTERNAL' },
+            },
+          },
+          { $sort: { sentAt: -1, _id: -1 } },
+          { $group: { _id: '$conversationId', texts: { $push: '$text' } } },
+          {
+            $project: {
+              text: {
+                $reduce: {
+                  input: { $slice: ['$texts', 20] },
+                  initialValue: '',
+                  in: { $concat: ['$$value', ' ', '$$this'] },
+                },
+              },
+            },
+          },
+        ])
+        .toArray();
+      return new Map(rows.map((row) => [row._id.toHexString(), row.text]));
+    },
+    async aggregateCommonIssues(since: Date) {
+      return conversations
+        .aggregate<CommonIssueAggregate>([
+          { $match: { createdAt: { $gte: since }, issueType: { $ne: null } } },
+          {
+            $lookup: {
+              from: MESSAGES,
+              let: { conversationId: '$_id' },
+              pipeline: [
+                {
+                  $match: {
+                    $expr: {
+                      $and: [
+                        { $eq: ['$conversationId', '$$conversationId'] },
+                        { $ne: ['$visibility', 'INTERNAL'] },
+                      ],
+                    },
+                  },
+                },
+                { $project: { from: 1 } },
+              ],
+              as: 'visibleMessages',
+            },
+          },
+          {
+            $addFields: {
+              botCount: {
+                $size: {
+                  $filter: {
+                    input: '$visibleMessages',
+                    as: 'message',
+                    cond: { $eq: ['$$message.from', 'BOT'] },
+                  },
+                },
+              },
+              teamCount: {
+                $size: {
+                  $filter: {
+                    input: '$visibleMessages',
+                    as: 'message',
+                    cond: { $eq: ['$$message.from', 'TEAM'] },
+                  },
+                },
+              },
+            },
+          },
+          {
+            $group: {
+              _id: { product: '$productName', issueType: '$issueType' },
+              requests: { $sum: 1 },
+              partnerIds: { $addToSet: '$partnerId' },
+              botAnswered: {
+                $sum: {
+                  $cond: [{ $and: [{ $gt: ['$botCount', 0] }, { $eq: ['$teamCount', 0] }] }, 1, 0],
+                },
+              },
+            },
+          },
+          {
+            $project: {
+              _id: 0,
+              product: { $ifNull: ['$_id.product', 'Website'] },
+              issueType: '$_id.issueType',
+              requests: 1,
+              botAnswered: 1,
+              partnerCount: {
+                $size: {
+                  $filter: {
+                    input: '$partnerIds',
+                    as: 'partnerId',
+                    cond: { $ne: ['$$partnerId', null] },
+                  },
+                },
+              },
+            },
+          },
+          { $sort: { requests: -1, product: 1 } },
+          { $limit: 100 },
+        ])
+        .toArray();
+    },
+    async aggregateMostAsked(scope, since: Date, weekSince: Date) {
+      return conversations
+        .aggregate<MostAskedAggregate>([
+          { $match: conversationScopeFilter(scope) },
+          {
+            $lookup: {
+              from: MESSAGES,
+              localField: '_id',
+              foreignField: 'conversationId',
+              pipeline: [
+                { $match: { from: 'CUSTOMER', visibility: { $ne: 'INTERNAL' }, sentAt: { $gte: since } } },
+                { $project: { text: 1, sentAt: 1 } },
+              ],
+              as: 'customerMessages',
+            },
+          },
+          { $unwind: '$customerMessages' },
+          {
+            $group: {
+              _id: {
+                question: { $toLower: { $trim: { input: '$customerMessages.text' } } },
+                issueType: '$issueType',
+                productId: '$productId',
+              },
+              question: { $first: '$customerMessages.text' },
+              timesAsked: { $sum: 1 },
+              timesThisWeek: {
+                $sum: {
+                  $cond: [{ $gte: ['$customerMessages.sentAt', weekSince] }, 1, 0],
+                },
+              },
+              lastAskedAt: { $max: '$customerMessages.sentAt' },
+            },
+          },
+          {
+            $project: {
+              _id: 0,
+              question: 1,
+              issueType: '$_id.issueType',
+              productId: '$_id.productId',
+              timesAsked: 1,
+              timesThisWeek: 1,
+              lastAskedAt: 1,
+            },
+          },
+          { $sort: { timesAsked: -1, lastAskedAt: -1 } },
+          { $limit: 100 },
+        ])
+        .toArray();
     },
     async listNotes(scope, conversationId, limit) {
       const authorScope =

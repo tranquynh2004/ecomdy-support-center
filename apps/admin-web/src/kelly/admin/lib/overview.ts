@@ -3,8 +3,7 @@
  * (lib/requests + lib/stats), so the Overview always agrees with them.
  *
  * Privacy (Ecomdy): only Ecomdy's own Inbox requests, partner requests escalated to Ecomdy, and appeals of blocks Ecomdy placed. Nothing else.
- * Chart = this week, Monday to Sunday, on the working clock (UTC+7): the real requests in the list, plus
- * lib/requestInfo chartExtras (new requests that aren't in the sample list). Days after today stay empty.
+ * Chart = this week, Monday to Sunday, on the working clock (UTC+7): persisted requests only. Days after today stay empty.
  * Solved counts only the list, so the week's Solved total is the "Solved this week" card.
  */
 import { api } from './adminApi';
@@ -18,9 +17,8 @@ import {
   toRow,
   type InboxRow,
 } from './requests';
-import { chartExtras } from './requestInfo';
 import { inStat, lastWeekNote, solvedTimes, type StatId } from './stats';
-import { appealsFor, runAutoEscalation, withLocal } from './store';
+import { appealsFor } from './store';
 import { endOfToday, startOfWeek } from './time';
 import { urgencyRank } from './urgencyRules';
 
@@ -92,7 +90,6 @@ const TZ = 'Asia/Ho_Chi_Minh';
 function thisWeek(
   newTimes: string[],
   solvedTimesList: string[],
-  extras: { new: number[] },
   now: Date,
 ): ChartDay[] {
   const monday = startOfWeek(now).getTime();
@@ -109,7 +106,7 @@ function thisWeek(
       date: mid.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', timeZone: TZ }),
       today: from === todayStart,
       future,
-      new: future ? 0 : newTimes.filter(inDay).length + (extras.new[i] ?? 0),
+      new: future ? 0 : newTimes.filter(inDay).length,
       solved: future ? 0 : solvedTimesList.filter(inDay).length,
     };
   });
@@ -148,15 +145,17 @@ export const clearPrefetchedOverview = () => {
 };
 
 export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
-  await runAutoEscalation();
-  const [all, team, products, partners, targets] = await Promise.all([
+  const [raw, appealConversations, team, products, partners, targets] = await Promise.all([
     api.listConversations(viewer),
+    api.listConversations(viewer, { appealsOnly: true }),
     api.listTeam(viewer),
     api.listProducts(),
     api.listPartners(),
     api.listReplyTimeTargets(viewer),
   ]);
-  const conversations = all.map(withLocal);
+  const conversations = [
+    ...new Map([...raw, ...appealConversations].map((conversation) => [conversation.id, conversation])).values(),
+  ];
   const appeals = await appealsFor(conversations);
   const data = { team, products, targets, appeals };
   const now = new Date();
@@ -177,7 +176,6 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
       .slice(0, ATTENTION_MAX);
   const mineUrgent = (rows: InboxRow[]) =>
     rows.filter((r) => inStat(r, 'mine', null, now) && r.urgency === 'urgent').length;
-  const extras = chartExtras[viewer.side === 'ecomdy' ? 'ecomdy' : viewer.partnerId] ?? { new: [] };
   const weekRange = weekRangeText(now);
   const openWith = (rows: InboxRow[], u: InboxRow['urgency']) =>
     rows.filter((r) => !r.done && r.urgency === u).length;
@@ -209,7 +207,6 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
     days: thisWeek(
       convs.map((c) => (ecomdy && isEscalatedToEcomdy(c) ? c.escalation!.at : c.createdAt)),
       solvedOn(rows),
-      extras,
       now,
     ),
     weekRange,

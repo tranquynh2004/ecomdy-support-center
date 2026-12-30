@@ -1,4 +1,9 @@
-import type { ConversationUrgency, HandledBy, StaffConversationQuery } from '@ecomdy/contracts';
+import type {
+  ConversationUrgency,
+  HandledBy,
+  StaffConversationQuery,
+  StaffConversationSummary,
+} from '@ecomdy/contracts';
 import type { ConversationDoc, MessageDoc } from '@ecomdy/database';
 import type { ObjectId } from 'mongodb';
 import type { Scope } from '../../shared/scope';
@@ -18,6 +23,52 @@ export type ConversationMutation =
   | { type: 'RESOLVE' }
   | { type: 'UNDO_RESOLVE' };
 
+export interface CustomerConversationQuery {
+  limit: number;
+  cursor?: string;
+}
+
+export interface CommonIssueAggregate {
+  product: string;
+  issueType: StaffConversationSummary['issueType'];
+  requests: number;
+  partnerCount: number;
+  botAnswered: number;
+}
+
+export interface MostAskedAggregate {
+  question: string;
+  issueType: StaffConversationSummary['issueType'];
+  productId: ObjectId | null;
+  timesAsked: number;
+  timesThisWeek: number;
+  lastAskedAt: Date;
+}
+
+export type CustomerConversationMutation =
+  | {
+      type: 'CREATE';
+      text: string;
+      botAnswer: string | null;
+      appealOffer: boolean;
+    }
+  | {
+      type: 'SEND';
+      conversationId: ObjectId;
+      text: string;
+      botAnswer: string | null;
+      appealOffer: boolean;
+    }
+  | { type: 'HANDOFF'; conversationId: ObjectId }
+  | { type: 'RESOLVE'; conversationId: ObjectId }
+  | {
+      type: 'RATE';
+      conversationId: ObjectId;
+      stars: number;
+      comment: string | null;
+      done: boolean;
+    };
+
 export interface ConversationRepository {
   list(scope: Scope, filters: ConversationFilters): Promise<ConversationDoc[]>;
   findVisible(scope: Scope, id: ObjectId): Promise<ConversationDoc | null>;
@@ -25,6 +76,9 @@ export interface ConversationRepository {
     conversationId: ObjectId,
     limit: number,
   ): Promise<{ messages: MessageDoc[]; hasMore: boolean }>;
+  listSearchTexts(conversationIds: ObjectId[]): Promise<Map<string, string>>;
+  aggregateCommonIssues(since: Date): Promise<CommonIssueAggregate[]>;
+  aggregateMostAsked(scope: Scope, since: Date, weekSince: Date): Promise<MostAskedAggregate[]>;
   listNotes(
     scope: Scope,
     conversationId: ObjectId,
@@ -37,6 +91,19 @@ export interface ConversationRepository {
     requestId: string | undefined,
     mutation: ConversationMutation,
   ): Promise<{ conversation: ConversationDoc; note: MessageDoc | null }>;
+  listCustomer(tokenHash: string, query: CustomerConversationQuery): Promise<ConversationDoc[]>;
+  findCustomer(tokenHash: string, id: ObjectId): Promise<ConversationDoc | null>;
+  mutateCustomer(
+    tokenHash: string,
+    mutation: CustomerConversationMutation,
+    requestId?: string,
+  ): Promise<ConversationDoc>;
+  attachCustomerAppeal(
+    tokenHash: string,
+    conversationId: ObjectId,
+    appealId: ObjectId,
+    requestId?: string,
+  ): Promise<void>;
 }
 
 export function handledByForScope(scope: Scope): HandledBy {

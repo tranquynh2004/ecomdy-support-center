@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useState, type CSSProperties } from 'rea
 import { Cut } from '../components/Cut';
 import { Button } from '@/kelly/shared/components';
 import { WorkButton } from '../components/WorkButton';
-import { api } from '@/kelly/shared/api';
+import { api } from '../lib/adminApi';
 import type { Agent } from '@/kelly/shared/types';
 import { LockIcon } from '../components/ListCells';
 import { InviteModal } from '../components/InviteModal';
@@ -26,6 +26,7 @@ import {
   replyHoursOf,
   scopeOfViewer,
   setReplyHours,
+  hydrateReplyHours,
   urgencyLabel,
   urgencyOrder,
   type Urgency,
@@ -57,6 +58,7 @@ import s from './Settings.module.css';
 
 interface Loaded {
   team: Agent[];
+  settings: Awaited<ReturnType<typeof api.getTeamSettings>>;
 }
 type State =
   { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; data: Loaded };
@@ -68,8 +70,10 @@ const errorText = (e: unknown) =>
 
 async function load(): Promise<State> {
   try {
-    const team = await api.listTeam(me);
-    return { kind: 'ready', data: { team } };
+    const [team, settings] = await Promise.all([api.listTeam(me), api.getTeamSettings()]);
+    saveRules(settings.rules, me.side);
+    hydrateReplyHours(scopeOfViewer(me), settings.replyHours);
+    return { kind: 'ready', data: { team, settings } };
   } catch (e) {
     return { kind: 'error', message: errorText(e) };
   }
@@ -153,7 +157,11 @@ function SettingsForm() {
     setState({ kind: 'loading' });
     load().then((next) => {
       setState(next);
-      if (next.kind === 'ready') setHours(savedUrgencyHours());
+      if (next.kind === 'ready') {
+        setRules(next.data.settings.rules);
+        setLateHours(String(next.data.settings.rules.autoEscalateHours));
+        setHours(savedUrgencyHours());
+      }
     });
   }, []);
 
@@ -165,7 +173,11 @@ function SettingsForm() {
       if (!live) return;
       setState((prev) => (next.kind === 'error' && prev.kind === 'ready' ? prev : next));
       // Keep what's being typed; only fill the boxes the first time.
-      if (next.kind === 'ready') setHours((h) => h ?? savedUrgencyHours());
+      if (next.kind === 'ready') {
+        setRules(next.data.settings.rules);
+        setLateHours(String(next.data.settings.rules.autoEscalateHours));
+        setHours((h) => h ?? savedUrgencyHours());
+      }
     });
     return () => {
       live = false;
@@ -212,13 +224,16 @@ function SettingsForm() {
     setSaving(true);
     setNotice(null);
     try {
-      if (hoursChanged)
-        setReplyHours(scopeOfViewer(me), {
+      const saved = await api.updateTeamSettings({
+        replyHours: {
           urgent: Number(hours.urgent),
           normal: Number(hours.normal),
           low: Number(hours.low),
-        });
-      saveRules(draftRules, side);
+        },
+        rules: draftRules,
+      });
+      setReplyHours(scopeOfViewer(me), saved.replyHours);
+      saveRules(saved.rules, side);
       setRules(getRules(side));
       setLateHours(String(getRules(side).autoEscalateHours));
       setHours(savedUrgencyHours());

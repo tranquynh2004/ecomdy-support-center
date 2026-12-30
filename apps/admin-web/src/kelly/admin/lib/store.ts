@@ -205,8 +205,8 @@ function solvedNow<T extends { id: ID }>(c: T): T {
 /** The appeals behind these requests, by id (one api call each, in parallel). The Inbox needs them to know which appeals are decided. */
 export async function appealsFor(conversations: Conversation[]): Promise<Map<ID, Appeal>> {
   const ids = [...new Set(conversations.flatMap((c) => (c.appealId ? [c.appealId] : [])))];
-  const appeals = await Promise.all(ids.map((id) => api.getAppeal(id).catch(() => null)));
-  return new Map(appeals.filter((a): a is Appeal => a !== null).map((a) => [a.id, a]));
+  const appeals = await Promise.all(ids.map((id) => api.getAppeal(id)));
+  return new Map(appeals.map((appeal) => [appeal.id, appeal]));
 }
 
 // ---------- Auto-escalation ----------

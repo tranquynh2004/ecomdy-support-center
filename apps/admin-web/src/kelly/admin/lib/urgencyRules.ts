@@ -14,15 +14,16 @@
  * - Reply due = when the request was created + its urgency's reply time. Working hours, like the rest of the admin
  *   (9:00–17:00, Mon–Fri, UTC+7). Paused while waiting for the customer; none once solved.
  * - Appeals don't use this: they have their own "Decide by" (APPEAL_DECIDE_HOURS after the appeal was sent).
- * - Fake and in memory, like the fake api: a page refresh resets everything.
+ * - Rules and reply-time values are loaded and saved through the staff API.
  */
-import { addBusinessHours } from '@/kelly/shared/api';
+import { addBusinessHours } from '@/kelly/shared/api/helpers';
 import type { AdminViewer, Conversation, ID, ReplyDue } from '@/kelly/shared/types';
-import type { Category } from './catalog';
+import type { ReplyHours, RuleInput, Urgency, UrgencyRule } from './urgency-rule-types';
 import { getRequestInfo } from './requestInfo';
 import { changed } from './version';
+import { api } from './adminApi';
 
-export type Urgency = 'urgent' | 'normal' | 'low';
+export type { ReplyHours, RuleInput, Urgency, UrgencyRule } from './urgency-rule-types';
 export const urgencyOrder: Urgency[] = ['urgent', 'normal', 'low'];
 export const urgencyLabel: Record<Urgency, string> = {
   urgent: 'Urgent',
@@ -32,8 +33,6 @@ export const urgencyLabel: Record<Urgency, string> = {
 /** Sort rank: Urgent first. */
 export const urgencyRank: Record<Urgency, number> = { urgent: 0, normal: 1, low: 2 };
 
-/** Reply times, in working hours. */
-export type ReplyHours = number;
 /** Default reply time per urgency, until a side changes it in Settings. */
 export const DEFAULT_URGENCY_HOURS: Record<Urgency, ReplyHours> = { urgent: 1, normal: 4, low: 24 };
 /** Settings' limits for one reply time (working hours). */
@@ -41,21 +40,6 @@ export const REPLY_HOURS_MIN = 1;
 export const REPLY_HOURS_MAX = 80; // two working weeks, like the other hour boxes in Settings
 /** Appeals: decide within this many working hours of the appeal being sent (their own clock, not the urgency's). */
 export const APPEAL_DECIDE_HOURS = 24;
-
-export interface UrgencyRule {
-  id: ID;
-  category: Category;
-  /** Plain text, e.g. "Payment charged twice or failed". */
-  text: string;
-  urgency: Urgency;
-  /** Always this side's reply time for its urgency (Settings): set by add / update / move / Settings, never typed in. */
-  replyHours: ReplyHours;
-  /** 2–3 things a customer might write that trigger it (shown small on the card; Test a message matches them too). */
-  examples?: string[];
-}
-
-/** What the rule form sends. The reply time comes from the urgency. Examples are kept when a rule is edited. */
-export type RuleInput = Omit<UrgencyRule, 'id' | 'replyHours' | 'examples'>;
 
 /** Whose rules: "ecomdy" or a partner id. */
 export type RuleScope = 'ecomdy' | ID;
@@ -65,121 +49,6 @@ export const scopeOfRequest = (c: Conversation): RuleScope => c.partnerId ?? 'ec
 
 /** The id every side's fallback rule has. A request whose rule was deleted uses it. */
 export const FALLBACK_RULE_ID = 'ur-other';
-
-/**
- * Starting rules. The first 5 are Bel's placeholders. The next 2 cover sample requests none of those match
- * (appeals and suspensions, invoices and refunds). 2 more Low ones (feedback, before buying) balance the board.
- * "Other" is last.
- */
-const seed: UrgencyRule[] = [
-  {
-    id: 'ur-pay-failed',
-    category: 'payment',
-    text: 'Payment charged twice or failed',
-    urgency: 'urgent',
-    replyHours: 1,
-    examples: [
-      'I was charged twice for one top-up',
-      'My card payment failed',
-      'Every card top-up gets declined',
-    ],
-  },
-  {
-    id: 'ur-ads-stopped',
-    category: 'ads',
-    text: 'Ads stopped after a payment',
-    urgency: 'urgent',
-    replyHours: 1,
-    examples: [
-      'My ads stopped running after I paid',
-      'Campaigns paused even though the payment went through',
-    ],
-  },
-  {
-    id: 'ur-balance',
-    category: 'balance',
-    text: 'Balance not updated after a top-up',
-    urgency: 'urgent',
-    replyHours: 1,
-    examples: [
-      "My top-up isn't in my balance",
-      'Bank transfer top-up still missing',
-      'Top-up stuck as pending',
-    ],
-  },
-  {
-    id: 'ur-teammate',
-    category: 'accounts',
-    text: "Can't add a teammate",
-    urgency: 'normal',
-    replyHours: 4,
-    examples: ['How do I add my teammate to the ad account?', 'Teammate invite never arrived'],
-  },
-  {
-    id: 'ur-howto',
-    category: 'other',
-    text: 'How-to question',
-    urgency: 'low',
-    replyHours: 24,
-    examples: [
-      'How do I change my ad account time zone?',
-      'Which service should I start with?',
-      'How do I export a report?',
-    ],
-  },
-  {
-    id: 'ur-blocked',
-    category: 'accounts',
-    text: 'Account blocked or suspended',
-    urgency: 'urgent',
-    replyHours: 1,
-    examples: [
-      'My account was blocked',
-      'Ad account suspended with no reason',
-      "I'd like to appeal a block",
-    ],
-  },
-  {
-    id: 'ur-billing',
-    category: 'payment',
-    text: 'Invoice, refund or billing details',
-    urgency: 'normal',
-    replyHours: 4,
-    examples: [
-      'I need an invoice with my tax number',
-      'Refund my unused balance',
-      "Can't download last month's invoice",
-    ],
-  },
-  {
-    id: 'ur-feedback',
-    category: 'other',
-    text: 'Feedback or idea',
-    urgency: 'low',
-    replyHours: 24,
-    examples: ["It'd be great if…", 'Suggestion for the dashboard'],
-  },
-  {
-    id: 'ur-before-buying',
-    category: 'other',
-    text: 'Before buying',
-    urgency: 'low',
-    replyHours: 24,
-    examples: ['Which plan should I pick?', 'How much does it cost?'],
-  },
-  {
-    id: FALLBACK_RULE_ID,
-    category: 'other',
-    text: 'Other',
-    urgency: 'normal',
-    replyHours: 4,
-    examples: [
-      'Dashboard keeps logging me out',
-      'Pixel not tracking purchases',
-      "The dashboard won't load on my phone",
-    ],
-  },
-];
 
 // ---------- Reply time per urgency (Settings) ----------
 
@@ -208,19 +77,20 @@ export function setReplyHours(scope: RuleScope, hours: Record<Urgency, ReplyHour
   changed();
 }
 
-/** Each side starts with its own copy. Changing one side's rules never touches another side's. */
+export function hydrateReplyHours(scope: RuleScope, hours: Record<Urgency, ReplyHours>): void {
+  hoursByScope.set(scope, { ...hours });
+  rulesOf(scope).forEach((rule) => {
+    rule.replyHours = hours[rule.urgency];
+  });
+}
+
 const rulesByScope = new Map<RuleScope, UrgencyRule[]>();
 function rulesOf(scope: RuleScope): UrgencyRule[] {
-  let list = rulesByScope.get(scope);
-  if (!list) {
-    list = seed.map((r) => ({
-      ...r,
-      replyHours: hoursFor(scope, r.urgency),
-      examples: r.examples && [...r.examples],
-    }));
-    rulesByScope.set(scope, list);
-  }
-  return list;
+  return rulesByScope.get(scope) ?? [];
+}
+
+export function replaceRules(scope: RuleScope, rules: UrgencyRule[]): void {
+  rulesByScope.set(scope, rules.map((rule) => ({ ...rule, examples: [...(rule.examples ?? [])] })));
 }
 
 /** This side's rules: Urgent first, then by category, then A–Z. */
@@ -307,33 +177,37 @@ export function previewMatch(scope: RuleScope, message: string): UrgencyRule {
   return best?.rule ?? list.find((r) => r.id === FALLBACK_RULE_ID) ?? NO_RULE;
 }
 
-let nextId = 1;
 export const urgencyRules = {
-  add(scope: RuleScope, input: RuleInput): UrgencyRule {
-    const rule = { ...input, replyHours: hoursFor(scope, input.urgency), id: `ur-new-${nextId++}` };
-    rulesOf(scope).push(rule);
-    changed(); // lists and deadlines re-read
+  async add(scope: RuleScope, input: RuleInput): Promise<UrgencyRule> {
+    const rule = await api.createUrgencyRule(input);
+    rulesByScope.set(scope, [...rulesOf(scope), rule]);
+    changed();
     return rule;
   },
-  update(scope: RuleScope, id: ID, input: RuleInput): void {
+  async update(scope: RuleScope, id: ID, input: RuleInput): Promise<void> {
     const rule = rulesOf(scope).find((r) => r.id === id);
     if (!rule) throw new Error("This rule doesn't exist any more.");
-    Object.assign(rule, input, { replyHours: hoursFor(scope, input.urgency) });
+    const updated = await api.updateUrgencyRule(id, input);
+    rulesByScope.set(
+      scope,
+      rulesOf(scope).map((current) => (current.id === id ? updated : current)),
+    );
     changed();
   },
   /** Board: drag to a column, or "Move to". The reply time follows the new urgency. */
-  move(scope: RuleScope, id: ID, urgency: Urgency): void {
+  async move(scope: RuleScope, id: ID, urgency: Urgency): Promise<void> {
     const rule = rulesOf(scope).find((r) => r.id === id);
     if (!rule) throw new Error("This rule doesn't exist any more.");
-    rule.urgency = urgency;
-    rule.replyHours = hoursFor(scope, urgency);
-    changed();
+    await urgencyRules.update(scope, id, {
+      category: rule.category,
+      text: rule.text,
+      urgency,
+    });
   },
   /** Requests linked to it fall back to "Other" (or Normal 4h if that's gone too). */
-  remove(scope: RuleScope, id: ID): void {
-    const list = rulesOf(scope);
-    const i = list.findIndex((r) => r.id === id);
-    if (i >= 0) list.splice(i, 1);
+  async remove(scope: RuleScope, id: ID): Promise<void> {
+    await api.deleteUrgencyRule(id);
+    rulesByScope.set(scope, rulesOf(scope).filter((rule) => rule.id !== id));
     changed();
   },
 };

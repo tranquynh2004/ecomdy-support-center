@@ -1,10 +1,9 @@
 import type { HelpArticleDetail, HelpCategory } from '@ecomdy/contracts';
-import { Button } from '@ecomdy/ui';
 import Link from 'next/link';
 import { ChatFrame } from '../chat/ChatFrame';
-import feedbackStyles from './article-feedback.module.css';
+import { ArticleFeedback } from './ArticleFeedback';
 import s from './article-page.module.css';
-import { ArrowRightIcon, SparklesIcon, ThumbsDownIcon, ThumbsUpIcon, TopicIcon } from './icons';
+import { ArrowRightIcon, SparklesIcon, TopicIcon } from './icons';
 import { headingsOf, Markdown, readMinutes } from './markdown';
 
 const formatDate = (iso: string) =>
@@ -14,27 +13,6 @@ const formatDate = (iso: string) =>
     year: 'numeric',
     timeZone: 'UTC',
   });
-
-function Feedback() {
-  return (
-    <section className={feedbackStyles.feedback} aria-labelledby="feedback">
-      <div className={feedbackStyles.feedbackText}>
-        <h2 id="feedback" className={feedbackStyles.feedbackTitle}>
-          Did this answer your question?
-        </h2>
-        <p className={feedbackStyles.feedbackSub} id="feedback-note">
-          Feedback isn’t available yet.
-        </p>
-      </div>
-      <Button variant="secondary" disabled aria-describedby="feedback-note">
-        <ThumbsUpIcon size={16} /> Yes
-      </Button>
-      <Button variant="secondary" disabled aria-describedby="feedback-note">
-        <ThumbsDownIcon size={16} /> No
-      </Button>
-    </section>
-  );
-}
 
 export function ArticlePage({
   article,
@@ -101,7 +79,7 @@ export function ArticlePage({
             </ul>
           </nav>
         )}
-        <Feedback />
+        <ArticleFeedback slug={article.slug} />
         <div className={s.mobileAsk}>
           <ChatFrame variant="article" trigger="ask-card" />
         </div>

@@ -15,7 +15,16 @@ import {
   type MessageDoc,
 } from '../modules/conversations/documents';
 import { SAVED_REPLIES, type SavedReplyDoc } from '../modules/saved-replies/documents';
+import { URGENCY_RULES, type UrgencyRuleDoc } from '../modules/chatbot/urgency-rule-documents';
+import { TEAM_SETTINGS, type TeamSettingsDoc } from '../modules/team-settings/documents';
+import {
+  ACCOUNT_BLOCKS,
+  APPEALS,
+  type AccountBlockDoc,
+  type AppealDoc,
+} from '../modules/appeals/documents';
 import { adminSeedData } from './admin.data';
+import { teamSettingsSeedData, urgencyRuleSeedData } from './admin-settings';
 import { seedStaffUsers } from './staff-users';
 
 type SourceConversation = (typeof adminSeedData.conversations)[number];
@@ -91,11 +100,12 @@ const partnerNames: Record<string, string> = {
   'pt-nova': 'Nova Growth',
 };
 
-async function insertMissing<T extends Document & { seedKey: string }>(
+async function insertMissing<T extends Document & { seedKey: string | null }>(
   collection: Collection<T>,
   documents: T[],
 ): Promise<number> {
   const operations: AnyBulkWriteOperation<T>[] = documents.map((document) => {
+    if (document.seedKey === null) throw new Error('Seed records require a stable seed key.');
     const filter: Filter<T> = { seedKey: document.seedKey } as Filter<T>;
     return {
       updateOne: {
@@ -114,6 +124,10 @@ export async function seedAdmin(db: Db): Promise<{
   messages: number;
   savedReplies: number;
   botAnswers: number;
+  urgencyRules: number;
+  teamSettings: number;
+  accountBlocks: number;
+  appeals: number;
   staffUsers: number;
 }> {
   const conversations: ConversationDoc[] = adminSeedData.conversations.map((source) => ({
@@ -205,13 +219,89 @@ export async function seedAdmin(db: Db): Promise<{
     lastUsedAt: source.lastUsedAt ? sourceDate(source.lastUsedAt) : null,
     technical: source.technical ?? false,
   }));
+  const urgencyRules: UrgencyRuleDoc[] = [
+    { key: 'ecomdy', partnerId: null },
+    { key: 'pt-bright', partnerId: stableObjectId('partner', 'pt-bright') },
+    { key: 'pt-nova', partnerId: stableObjectId('partner', 'pt-nova') },
+  ].flatMap(({ key, partnerId }) =>
+    urgencyRuleSeedData.map((source) => ({
+      _id: stableObjectId('urgency-rule', `${key}:${source.id}`),
+      seedKey: `kelly:${key}:${source.id}`,
+      partnerId,
+      category: source.category,
+      text: source.text,
+      urgency: source.urgency,
+      examples: [...source.examples],
+      updatedAt: new Date('2026-12-01T00:00:00.000Z'),
+    })),
+  );
+  const teamSettings: TeamSettingsDoc[] = teamSettingsSeedData.map((source) => ({
+    _id: stableObjectId('team-settings', source.seedKey),
+    seedKey: source.seedKey,
+    side: source.scope === 'ecomdy' ? 'ECOMDY' : 'PARTNER',
+    partnerId: source.partnerId === null ? null : stableObjectId('partner', source.partnerId),
+    replyHours: source.replyHours,
+    rules: source.rules,
+    chatbot: source.chatbot,
+    version: 1,
+    updatedAt: new Date('2026-12-01T00:00:00.000Z'),
+  }));
+  const appealSources = adminSeedData.conversations.filter(
+    (source) => source.appealId && source.customer.accountId && source.productId,
+  );
+  const accountBlocks: AccountBlockDoc[] = appealSources.map((source) => ({
+    _id: stableObjectId('account-block', source.id),
+    seedKey: `kelly:${source.id}`,
+    productId: stableObjectId('product', source.productId!),
+    partnerId: source.partnerId ? stableObjectId('partner', source.partnerId) : null,
+    customerEmail: source.customer.email,
+    accountId: source.customer.accountId!,
+    reason: source.summary ?? 'Account blocked; identity or payment details need review.',
+    blockedBy: source.handledBy === 'ecomdy' ? 'ECOMDY' : 'PARTNER',
+    blockedByAgentId: source.assigneeId
+      ? source.handledBy === 'ecomdy'
+        ? ecomdyAssigneeId(source.assigneeId)
+        : stableObjectId('agent', source.assigneeId)
+      : null,
+    blockedAt: sourceDate(source.createdAt),
+    appealDeadline: null,
+  }));
+  const appeals: AppealDoc[] = appealSources.map((source) => ({
+    _id: stableObjectId('appeal', source.appealId!),
+    seedKey: `kelly:${source.appealId}`,
+    blockId: stableObjectId('account-block', source.id),
+    conversationId: stableObjectId('conversation', source.id),
+    partnerId: source.partnerId ? stableObjectId('partner', source.partnerId) : null,
+    blockedBy: source.handledBy === 'ecomdy' ? 'ECOMDY' : 'PARTNER',
+    explanation: source.summary ?? 'The customer requests a review of the account block.',
+    proof: [],
+    status: 'SENT',
+    decisionReason: null,
+    decidedBy: null,
+    sentAt: sourceDate(source.createdAt),
+    decidedAt: null,
+  }));
 
-  const [conversationCount, messageCount, savedReplyCount, botAnswerCount, staffUsers] =
+  const [
+    conversationCount,
+    messageCount,
+    savedReplyCount,
+    botAnswerCount,
+    urgencyRuleCount,
+    teamSettingsCount,
+    accountBlocksCount,
+    appealsCount,
+    staffUsers,
+  ] =
     await Promise.all([
       insertMissing(db.collection<ConversationDoc>(CONVERSATIONS), conversations),
       insertMissing(db.collection<MessageDoc>(MESSAGES), messages),
       insertMissing(db.collection<SavedReplyDoc>(SAVED_REPLIES), savedReplies),
       insertMissing(db.collection<BotAnswerDoc>(BOT_ANSWERS), botAnswers),
+      insertMissing(db.collection<UrgencyRuleDoc>(URGENCY_RULES), urgencyRules),
+      insertMissing(db.collection<TeamSettingsDoc>(TEAM_SETTINGS), teamSettings),
+      insertMissing(db.collection<AccountBlockDoc>(ACCOUNT_BLOCKS), accountBlocks),
+      insertMissing(db.collection<AppealDoc>(APPEALS), appeals),
       seedStaffUsers(db),
     ]);
   return {
@@ -219,6 +309,10 @@ export async function seedAdmin(db: Db): Promise<{
     messages: messageCount,
     savedReplies: savedReplyCount,
     botAnswers: botAnswerCount,
+    urgencyRules: urgencyRuleCount,
+    teamSettings: teamSettingsCount,
+    accountBlocks: accountBlocksCount,
+    appeals: appealsCount,
     staffUsers,
   };
 }

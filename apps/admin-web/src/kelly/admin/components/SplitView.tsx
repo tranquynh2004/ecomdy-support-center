@@ -13,7 +13,7 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useNavigate } from '@/kelly/router';
-import { canAct } from '@/kelly/shared/api';
+import { canAct } from '@/kelly/shared/api/helpers';
 import type { Agent, Appeal, Conversation, ID } from '@/kelly/shared/types';
 import { useShortcuts } from '../lib/keys';
 import { me } from '../lib/me';

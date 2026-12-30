@@ -1,5 +1,5 @@
 import type { IndexSpec } from '../../indexes';
-import { HELP_ARTICLES, HELP_CATEGORIES } from './documents';
+import { HELP_ARTICLES, HELP_ARTICLE_FEEDBACK, HELP_CATEGORIES } from './documents';
 
 export const helpCenterIndexes: readonly IndexSpec[] = [
   {
@@ -32,5 +32,15 @@ export const helpCenterIndexes: readonly IndexSpec[] = [
       weights: { title: 10, summary: 5, body: 1 },
       default_language: 'english',
     },
+  },
+  {
+    collection: HELP_ARTICLE_FEEDBACK,
+    keys: { articleId: 1, voterHash: 1 },
+    options: { name: 'article_voter_unique', unique: true },
+  },
+  {
+    collection: HELP_ARTICLE_FEEDBACK,
+    keys: { articleId: 1, updatedAt: -1 },
+    options: { name: 'article_feedback_updated' },
   },
 ];

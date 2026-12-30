@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { Module, type INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import {
+  helpArticleFeedbackResponseSchema,
   helpArticleResponseSchema,
   helpArticlesResponseSchema,
   helpCategoriesResponseSchema,
@@ -9,6 +10,7 @@ import {
 import { createCore } from '@ecomdy/core';
 import {
   createMongo,
+  HELP_ARTICLE_FEEDBACK,
   migrations,
   runMigrations,
   seedHelpCenter,
@@ -102,5 +104,29 @@ describe.skipIf(!mongoUri || !redisUrl)('public help API', () => {
     const limited = await fetch(`${base}/search?q=invoice`);
     expect(limited.status).toBe(429);
     expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);
+  });
+
+  it('stores article feedback against a private guest cookie', async () => {
+    const first = await fetch(`${base}/articles/download-an-invoice/feedback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ helpful: true }),
+    });
+    expect(first.status).toBe(201);
+    const cookieHeader = first.headers.get('set-cookie');
+    expect(cookieHeader).toMatch(/^__Host-ecomdy_chat=[A-Za-z0-9_-]{43};/);
+    const cookie = cookieHeader?.split(';')[0];
+
+    const changed = await fetch(`${base}/articles/download-an-invoice/feedback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie ?? '' },
+      body: JSON.stringify({ helpful: false }),
+    });
+    expect(helpArticleFeedbackResponseSchema.parse(await changed.json()).data.helpful).toBe(false);
+    expect(
+      await mongo.db
+        .collection(HELP_ARTICLE_FEEDBACK)
+        .countDocuments({ articleId: 'download-an-invoice' }),
+    ).toBe(1);
   });
 });

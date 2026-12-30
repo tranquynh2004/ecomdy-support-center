@@ -69,6 +69,22 @@ export function createHelpCenterService(repository: HelpCenterRepository) {
   }
 
   return {
+    async submitFeedback(
+      slug: string,
+      voterHash: string,
+      helpful: boolean,
+      requestId?: string,
+    ) {
+      if (!(await repository.findArticleBySlug(slug)))
+        throw new DomainError('NOT_FOUND', 'Article not found.');
+      const feedback = await repository.submitFeedback(slug, voterHash, helpful, requestId);
+      return {
+        articleId: feedback.articleId,
+        helpful: feedback.helpful,
+        recordedAt: feedback.recordedAt.toISOString(),
+      };
+    },
+
     async listCategories(): Promise<HelpCategory[]> {
       const [categories, counts] = await Promise.all([
         repository.listCategories(),

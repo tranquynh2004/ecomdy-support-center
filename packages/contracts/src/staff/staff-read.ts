@@ -36,6 +36,9 @@ export const staffBotAnswerSchema = z.object({
   technical: z.boolean(),
 });
 export type StaffBotAnswer = z.infer<typeof staffBotAnswerSchema>;
+export const staffSavedReplyMutationResponseSchema = dataEnvelope(staffSavedReplySchema);
+export const staffBotAnswerMutationResponseSchema = dataEnvelope(staffBotAnswerSchema);
+export const staffDeleteResultSchema = dataEnvelope(z.object({ id: objectIdSchema }));
 
 export const staffConversationQuerySchema = paginationQuerySchema.extend({
   status: z
@@ -73,6 +76,88 @@ export const staffConversationUrgencySchema = z.object({
 export const staffSavedRepliesQuerySchema = paginationQuerySchema;
 export const staffBotAnswersQuerySchema = paginationQuerySchema;
 
+export const staffSavedReplyInputSchema = z.object({
+  title: z.string().trim().min(1).max(160),
+  body: z.string().trim().min(1).max(10_000),
+  issueType: issueTypeSchema.nullable(),
+});
+export type StaffSavedReplyInput = z.infer<typeof staffSavedReplyInputSchema>;
+export const staffBotAnswerInputSchema = z.object({
+  question: z.string().trim().min(1).max(500),
+  alsoMatches: z.array(z.string().trim().min(1).max(200)).max(30),
+  answer: z.string().trim().min(1).max(10_000),
+  articleIds: z.array(z.string().trim().min(1).max(200)).max(100),
+  issueType: issueTypeSchema.nullable(),
+  productId: objectIdSchema.nullable(),
+  fromConversationId: objectIdSchema.nullable().optional(),
+  technical: z.boolean().default(false),
+});
+export type StaffBotAnswerInput = z.infer<typeof staffBotAnswerInputSchema>;
+export const staffBotAnswerPatchSchema = staffBotAnswerInputSchema.partial().extend({
+  active: z.boolean().optional(),
+});
+export type StaffBotAnswerPatch = z.infer<typeof staffBotAnswerPatchSchema>;
+
+export const staffUrgencyRuleInputSchema = z.object({
+  category: z.enum(['payment', 'balance', 'accounts', 'ads', 'other']),
+  text: z.string().trim().min(1).max(200),
+  urgency: z.enum(['urgent', 'normal', 'low']),
+  examples: z.array(z.string().trim().min(1).max(200)).max(3).default([]),
+});
+export type StaffUrgencyRuleInput = z.infer<typeof staffUrgencyRuleInputSchema>;
+export const staffUrgencyRuleSchema = staffUrgencyRuleInputSchema.extend({
+  id: objectIdSchema,
+  replyHours: z.number().int().min(1).max(80),
+  updatedAt: z.iso.datetime(),
+});
+export type StaffUrgencyRule = z.infer<typeof staffUrgencyRuleSchema>;
+export const staffUrgencyRulesQuerySchema = paginationQuerySchema;
+export const staffUrgencyRulesResponseSchema = listEnvelope(staffUrgencyRuleSchema);
+export const staffUrgencyRuleResponseSchema = dataEnvelope(staffUrgencyRuleSchema);
+
+export const staffTeamSettingsSchema = z.object({
+  replyHours: z.object({
+    urgent: z.number().int().min(1).max(80),
+    normal: z.number().int().min(1).max(80),
+    low: z.number().int().min(1).max(80),
+  }),
+  rules: z.object({
+    pings: z.object({
+      newRequest: z.boolean(),
+      customerReplied: z.boolean(),
+      sentBack: z.boolean(),
+      escalatedIn: z.boolean(),
+    }),
+    pingWho: z.enum(['owner', 'team']),
+    autoEscalate: z.boolean(),
+    autoEscalateHours: z.number().int().min(1).max(80),
+    whoCanEscalate: z.enum(['admins', 'everyone']),
+  }),
+  chatbot: z.object({
+    greeting: z.string().trim().min(1).max(500),
+    tone: z.enum(['friendly', 'professional']),
+    replyInCustomerLanguage: z.boolean(),
+    questionLimit: z.number().int().min(3).max(30),
+    handOverWhen: z.object({
+      asksForPerson: z.boolean(),
+      urgentRule: z.boolean(),
+      seemsUpset: z.boolean(),
+    }),
+    outsideHoursMessage: z.string().trim().min(1).max(2000),
+    onlyFromKnowledge: z.boolean(),
+    alwaysHandOverTopics: z.array(z.string().trim().min(1).max(120)).max(30),
+    askRatingWhenSolved: z.boolean(),
+    askEmail: z.enum(['handover', 'start']),
+  }),
+});
+export const staffTeamSettingsPatchSchema = staffTeamSettingsSchema.partial().refine(
+  (patch) => Object.keys(patch).length > 0,
+  'At least one settings section is required.',
+);
+export type StaffTeamSettings = z.infer<typeof staffTeamSettingsSchema>;
+export type StaffTeamSettingsPatch = z.infer<typeof staffTeamSettingsPatchSchema>;
+export const staffTeamSettingsResponseSchema = dataEnvelope(staffTeamSettingsSchema);
+
 export const staffConversationSummarySchema = z.object({
   id: objectIdSchema,
   title: z.string().nullable(),
@@ -103,6 +188,7 @@ export const staffConversationSummarySchema = z.object({
   status: conversationStatusSchema,
   assigneeId: objectIdSchema.nullable(),
   appealId: objectIdSchema.nullable(),
+  searchText: z.string().default(''),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
