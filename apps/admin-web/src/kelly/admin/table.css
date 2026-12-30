@@ -15,6 +15,16 @@
  * "Late by" text.
  */
 
+.admin-theme tr[data-solve='fading'] > td {
+  animation: solve-fade 140ms var(--ease-out) forwards;
+}
+.admin-theme tr[data-solve='closing'] > td {
+  animation: solve-close 220ms var(--ease-out) both;
+}
+.admin-theme:has([data-bulk-bar]) main {
+  padding-bottom: 88px;
+}
+
 .admin-table-card {
   overflow: hidden;
   border: 1px solid #e5e7eb;

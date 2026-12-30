@@ -20,7 +20,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
     "migrate": "dotenv -e ../../.env -- tsx src/migrate/cli.ts",
-    "seed": "dotenv -e ../../.env -- tsx src/seed/cli.ts"
+    "seed": "dotenv -e ../../.env -- tsx src/seed/cli.ts",
+    "seed:admin": "dotenv -e ../../.env -- tsx src/seed/admin-seed.cli.ts"
   },
   "dependencies": {
     "@ecomdy/config": "workspace:*",

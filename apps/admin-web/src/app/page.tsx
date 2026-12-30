@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 
-// Until the session gate exists, every visit goes to the login page. Authenticated data is client-fetched only.
+// Authenticated data stays client-fetched; the app root opens the Ecomdy workspace.
 export default function HomePage() {
-  redirect('/login');
+  redirect('/ecomdy');
 }

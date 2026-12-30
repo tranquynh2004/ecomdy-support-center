@@ -1,0 +1,661 @@
+/* A2 Inbox (partner). Colours, sizes and fonts come from ../theme.css (admin style guide). */
+
+.inbox {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* Ecomdy Inbox: where partner requests are (grey note, not a warning). */
+.sideNote {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  color: var(--color-text-secondary);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.sideNoteLink {
+  color: var(--color-main);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.sideNoteLink:hover {
+  text-decoration: underline;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+/* ---------- Dropdowns ---------- */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* ---------- Tabs ---------- */
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--color-border);
+}
+.tab {
+  transition: color var(--motion-fast) var(--ease-out);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  color: var(--color-text-secondary);
+  font: 500 var(--admin-body) / 1 var(--font-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tab:hover {
+  color: var(--color-text);
+}
+.tab[aria-selected='true'] {
+  color: var(--color-main);
+  border-bottom-color: var(--color-main);
+  font-weight: 600;
+}
+.count {
+  min-width: 20px;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-round);
+  background: var(--color-border);
+  color: var(--color-text);
+  font: 600 var(--admin-small) / 1.3 var(--font-body);
+  text-align: center;
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+.tab[aria-selected='true'] .count {
+  background: var(--color-main);
+  color: #ffffff;
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* ---------- Table card: the shared .admin-table-card (../table.css) ---------- */
+
+/* Look: the shared admin table (../table.css: .admin-table-card / .admin-table / .admin-table-row / .admin-table-footer).
+   This file only sets the list pages' column widths and cell content. */
+/*
+ * Request, Customer email, Product, Status, Owner, Reply due. The last column (Reply due / Decide by) has a fixed
+ * width so "Replied 10:59 AM" (115px) always fits on one line; a long "Late by 13 working days" wraps once, between
+ * words. The cell's 16px padding each side comes on top. The other columns are percentages: they share what's left.
+ */
+/* The last column holds the row buttons (Solve, Preview, ⋯; components/ListTools) next to Reply due, never over it. */
+.table {
+  --due-col: 164px;
+  --actions-col: 100px;
+  --urgency-col: 96px;
+  --check-col: 44px;
+}
+.listPage .table :is(th, td):last-child {
+  width: var(--actions-col);
+}
+.table th:nth-child(1) {
+  width: 28%;
+}
+.table th:nth-child(2) {
+  width: 22%;
+}
+.table th:nth-child(3) {
+  width: 12%;
+}
+.table th:nth-child(4) {
+  width: 14%;
+}
+.table th:nth-child(5) {
+  width: 12%;
+}
+/* Inbox: tick box, Urgency, Request, Reply due (always in view), Customer email, Status, Owner, Product. */
+.withUrgency th:nth-child(1) {
+  width: var(--check-col);
+}
+.withUrgency th:nth-child(2) {
+  width: var(--urgency-col);
+}
+.withUrgency th:nth-child(3) {
+  width: 24%;
+}
+.withUrgency th:nth-child(4) {
+  width: var(--due-col);
+}
+.withUrgency th:nth-child(5) {
+  width: 15%;
+}
+.withUrgency th:nth-child(6) {
+  width: 16%;
+}
+.withUrgency th:nth-child(7) {
+  width: 13%;
+}
+.withUrgency th:nth-child(8) {
+  width: 10%;
+}
+/* Narrower than this, headings would touch: the table scrolls inside its card instead (table.css .admin-table-scroll). */
+.listPage .withUrgency {
+  min-width: 796px;
+}
+@media (max-width: 1279px) {
+  .withUrgency th:nth-child(3) {
+    width: 20%;
+  }
+  .withUrgency th:nth-child(5) {
+    width: 17.5%;
+  }
+  .withUrgency th:nth-child(6) {
+    width: 17%;
+  }
+  .withUrgency th:nth-child(7) {
+    width: 15%;
+  }
+  .withUrgency th:nth-child(8) {
+    width: 14%;
+  }
+  .listPage .withUrgency th:nth-child(5) {
+    white-space: normal;
+  } /* "Customer email" on 2 lines */
+}
+/* 1280 at 125% zoom, menu open: Request to Owner fit whole ("In progress", "Reassigned"); Product is the one to scroll to. */
+@media (max-width: 1099px) {
+  .withUrgency th:nth-child(3) {
+    width: 21%;
+  }
+  .withUrgency th:nth-child(5) {
+    width: 20.3%;
+  }
+  .withUrgency th:nth-child(6) {
+    width: 21.8%;
+  }
+  .withUrgency th:nth-child(7) {
+    width: 18.4%;
+  }
+  .withUrgency th:nth-child(8) {
+    width: 18.5%;
+  }
+  .listPage .table .tagMissing {
+    padding-inline: 4px;
+  }
+}
+/* Under 1400px: tighter cells, so the tick box column doesn't cost the text its room. */
+@media (max-width: 1399px) {
+  .listPage .table {
+    --due-col: 156px;
+    --actions-col: 96px;
+    --urgency-col: 84px;
+    --check-col: 40px;
+  }
+  .listPage .table :is(th, td):not(:first-child):not(:last-child) {
+    padding-inline: 8px;
+  }
+}
+/* Narrow: Reply due drops its "(working time)" (still read out), so the row buttons' room doesn't cost the text columns. */
+@media (max-width: 1279px) {
+  .listPage .table {
+    --due-col: 140px;
+    --actions-col: 88px;
+    --urgency-col: 76px;
+  }
+  .listPage .table :global(.admin-table-unit) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+/* Touch only: the last column is just ⋯. */
+@media (hover: none) {
+  .listPage .table.table {
+    --actions-col: 48px;
+  }
+}
+/* Ticked, or open in the preview panel: the main colour's light tint. */
+.listPage .table tr[data-on] td {
+  background: var(--color-main-light);
+}
+/* Its menu is open: keeps the hover grey. */
+.listPage .table tr[data-menu]:not([data-on]) td {
+  background: #f9fafb;
+}
+.urgencyCell {
+  white-space: nowrap;
+}
+
+/* Late: red bold "Late by" text only (and the "Very late" badge). Rows are never tinted. */
+.lateText {
+  color: var(--late-text);
+  font-weight: 700;
+}
+
+.solvedRow td {
+  color: #6b7280;
+}
+
+.requestCell {
+  overflow: hidden;
+}
+.requestTitle {
+  display: block;
+  overflow: hidden;
+  color: var(--color-text);
+  font-weight: 600;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.requestTitle:hover {
+  color: var(--color-main);
+  text-decoration: underline;
+}
+.meta {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: var(--admin-small);
+}
+
+.email {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tagVerified,
+.tagMissing {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-round);
+  font: 500 var(--admin-small) / 20px var(--font-body);
+}
+.tagVerified {
+  background: var(--tag-verified-bg);
+  color: var(--tag-verified-text);
+}
+.tagMissing {
+  background: var(--tag-missing-bg);
+  color: var(--tag-missing-text);
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+/* Email is optional: the customer gave none. Outline only, so it doesn't read like "not found". */
+.tagNone {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-round);
+  color: var(--tag-missing-text);
+  font: 500 var(--admin-small) / 18px var(--font-body);
+  white-space: nowrap;
+}
+
+/* Status pills: see components/StatusPill. */
+
+.ownerCell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.lock {
+  font-size: var(--admin-small);
+}
+
+/* Small button (Previous / Next): keeps rows short. Scoped to beat the shared 40px. */
+.card .small {
+  height: 28px;
+  padding: 0 var(--space-3);
+  font-size: var(--admin-small);
+}
+
+/* "Due in 3h" stays grey; only late is red. */
+/* Wraps at a space when the column is narrow (1024 wide), instead of spilling out of the row. */
+/* Wraps only between words (never mid-word); the column fits "Replied 10:59 AM" on one line. */
+.due {
+  color: var(--color-text-secondary);
+  overflow-wrap: normal;
+}
+.listPage .table td.due {
+  overflow-wrap: normal;
+}
+/* "Very late" badge above the due text (Inbox, Escalated, Appeals). */
+.dueStack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+/* ---------- Footer: the shared .admin-table-footer (../table.css) ---------- */
+.pager {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ---------- States ---------- */
+.bar {
+  animation: shimmer 1.2s ease-in-out infinite;
+  display: block;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--color-border);
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+
+.empty,
+.error {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-6);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.empty p,
+.error p {
+  margin: 0;
+}
+.empty {
+  border: 1px dashed var(--color-border);
+  color: var(--color-text-secondary);
+}
+.error {
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+}
+
+/* =====================================================================
+ * List pages, dashboard style (Inbox, Ecomdy Inbox, Escalated, Appeals).
+ * Scoped to .listPage so Common issues (which borrows this file) keeps its look.
+ * Colours: main colour + its tint, white, greys, status pills, red for late only.
+ * Spacing: header → 24 → stat tiles → 24 → tabs → 16 → table.
+ * ===================================================================== */
+.listPage {
+  gap: var(--space-6);
+}
+.listPage .tabs + .panel {
+  margin-top: calc(var(--space-4) - var(--space-6));
+}
+
+/* ---------- Header: title + subtitle on the left, filter chips on the right ---------- */
+.listPage .header {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+}
+/* The title gives up its room first; only then do the chips wrap onto a second line. They never stick out of the page. */
+@media (min-width: 1100px) {
+  .listPage .header {
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) auto;
+  }
+}
+.titleBlock {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.listPage .header h1 {
+  font: 700 32px / 1.2 var(--font-heading);
+  color: var(--color-text);
+}
+.subtitle {
+  margin: 0;
+  color: var(--color-text-secondary-tint);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.lockIcon {
+  flex: none;
+}
+.privacyLink {
+  margin-left: 6px;
+  color: var(--color-main);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  border-radius: 4px;
+}
+.privacyLink:hover {
+  text-decoration: underline;
+}
+.privacyLink:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+/* Chips sit level with the title (38px line vs 36px chip). */
+/* If the chips don't fit next to the title (a long product name), they wrap onto a new row; nothing spills. */
+.listPage .titleBlock {
+  flex: 1 1 auto;
+  min-width: 220px;
+}
+.listPage .filters {
+  flex: none;
+  max-width: 100%;
+  flex-wrap: wrap;
+  min-width: 0;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: 1px;
+}
+@media (max-width: 1099px) {
+  .listPage .header {
+    flex-direction: column;
+  }
+  .listPage .filters {
+    justify-content: flex-start;
+    margin-top: 0;
+  }
+}
+
+/* ---------- Tabs: the base .tabs / .tab / .count above (same look as Chatbot knowledge). Only a keyboard ring added. ---------- */
+.listPage .tab:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* ---------- Table: the shared admin table (../table.css). Cells may break long words rather than spill. ---------- */
+/* Short text may use 2 lines, which still fits the 56px row (2 × 20px), so every row stays the same height.
+   Emails and titles end in "…" on their own line. Urgency and Reply due never wrap. */
+.listPage .table td {
+  overflow: hidden;
+  overflow-wrap: normal;
+}
+.listPage .table td.urgencyCell {
+  white-space: nowrap;
+}
+
+/* Request cell: title + #id (no letter tile). */
+.requestText {
+  display: grid;
+  min-width: 0;
+}
+.listPage .requestTitle {
+  font-size: var(--admin-body);
+}
+
+/* Email + small check when verified. */
+.emailLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.emailLine .email {
+  min-width: 0;
+}
+.verified {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  color: var(--tag-verified-text);
+}
+
+.footerRight {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Line lock icon (not the emoji, which brings its own colours). */
+.listPage .lock .lockIcon,
+.listPage .lockIcon {
+  vertical-align: -2px;
+  color: var(--color-text-secondary-tint);
+}
+
+/* Loading placeholder: a soft pulse while loading only (reduced motion: off, theme.css). */
+@keyframes shimmer {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* Tabs + the "Table | Split" switch on the right (components/SplitView). */
+.tabsRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.tabsRow > .tabs {
+  flex: 1;
+  min-width: 0;
+}
+.listPage .tabsRow + .panel {
+  margin-top: calc(var(--space-4) - var(--space-6));
+}
+/* Escalated has no tabs: the switch sits alone on the right. */
+.viewRow {
+  display: flex;
+  justify-content: flex-end;
+}
+.listPage .viewRow + .panel {
+  margin-top: calc(var(--space-4) - var(--space-6));
+}
+
+/* ---------- Chatbot knowledge dot (Inbox titles) + its legend ---------- */
+/* Filled green dot = the chatbot can answer; empty grey circle = it can't. */
+.titleLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.titleLine .requestTitle {
+  min-width: 0;
+}
+.kDot {
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  outline: none;
+  position: relative;
+  cursor: help;
+}
+/* A 21px hover target around the 9px dot, so the tooltip is easy to reach. */
+.kDot::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+}
+.kYes {
+  background: #15803d;
+}
+.kNo {
+  border: 1.5px solid #9ca3af;
+  background: transparent;
+}
+.kDot:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+/* Tooltip: fixed, above the dot, drawn in <body> (so set its own font). */
+.kTip {
+  position: fixed;
+  z-index: 50;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #1f2937;
+  color: #ffffff;
+  font: 500 12px / 18px var(--font-body, Inter, system-ui, sans-serif);
+  white-space: nowrap;
+  transform: translate(-50%, calc(-100% - 8px));
+  pointer-events: none;
+}
+.kLegend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--admin-small);
+  white-space: nowrap;
+}
+
+.kLegendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* #id (Inbox), then the urgency pill (Escalated). */
+.metaLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* All requests: "Inbox" / "Escalated" / "Appeal" after the number. */
+.listTag {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: #f3f4f6;
+  color: #4b5563;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+/* "⚠ not found" under the email: a 20px line of its own (no extra top gap), so the row stays 56px like the rest. */
+.listPage .table .tagMissing {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.listPage .table .emailLine {
+  white-space: nowrap;
+}
+.listPage .table .email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

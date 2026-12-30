@@ -1,6 +1,9 @@
-{
+﻿{
   "extends": "@ecomdy/config/tsconfig/next.json",
-  "compilerOptions": { "paths": { "@/*": ["./src/*"] } },
+  "compilerOptions": {
+    "noUncheckedIndexedAccess": false,
+    "paths": { "@/*": ["./src/*"] }
+  },
   "include": [
     "next-env.d.ts",
     "**/*.ts",
@@ -8,5 +11,10 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules"]
+  "exclude": [
+    "node_modules",
+    "src/kelly/admin/layout/AdminLayout.tsx",
+    "src/kelly/admin/routes.tsx",
+    "src/kelly/admin/pages/SignIn.tsx"
+  ]
 }

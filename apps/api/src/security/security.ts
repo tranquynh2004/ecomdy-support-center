@@ -22,7 +22,7 @@ import { catchError, from, mergeMap, type Observable, of, throwError } from 'rxj
 import type { z } from 'zod';
 import { SECURITY_STORE } from '../bootstrap/tokens';
 
-export type RouteGroup = 'ops' | 'public' | 'staff' | 'webhook';
+export type RouteGroup = 'ops' | 'public' | 'staff' | 'webhook' | 'auth';
 
 export interface RateLimitRule {
   limit: number;
@@ -66,10 +66,14 @@ const ROUTE_GROUP = 'ecomdy:route-group';
 const RATE_LIMIT = 'ecomdy:rate-limit';
 const IDEMPOTENCY_REQUIRED = 'ecomdy:idempotency-required';
 const STAFF_ROLES = 'ecomdy:staff-roles';
+const AUTHENTICATED = 'ecomdy:authenticated';
 
 export const OpsRoute = () => SetMetadata(ROUTE_GROUP, 'ops');
 export const PublicRoute = () => SetMetadata(ROUTE_GROUP, 'public');
 export const WebhookRoute = () => SetMetadata(ROUTE_GROUP, 'webhook');
+export const AuthRoute = () => SetMetadata(ROUTE_GROUP, 'auth');
+export const AuthenticatedAuthRoute = () =>
+  applyDecorators(AuthRoute(), SetMetadata(AUTHENTICATED, true));
 export const StaffRoute = (...roles: AgentRole[]) =>
   applyDecorators(SetMetadata(ROUTE_GROUP, 'staff'), SetMetadata(STAFF_ROLES, roles));
 export const RateLimit = (rule: RateLimitRule | false) => SetMetadata(RATE_LIMIT, rule);
@@ -80,6 +84,7 @@ const DEFAULT_RATE_LIMITS: Record<RouteGroup, RateLimitRule | false> = {
   public: { limit: 120, windowSeconds: 60 },
   staff: { limit: 600, windowSeconds: 60 },
   webhook: { limit: 600, windowSeconds: 60 },
+  auth: { limit: 30, windowSeconds: 60 },
 };
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -103,14 +108,18 @@ export class RouteGroupGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const group = metadata<RouteGroup>(this.reflector, context, ROUTE_GROUP);
     if (!group) throw new DomainError('FORBIDDEN', 'Route is not available.');
-    if (group !== 'staff') return true;
+    const requiresPrincipal =
+      group === 'staff' || metadata<boolean>(this.reflector, context, AUTHENTICATED) === true;
+    if (!requiresPrincipal) return true;
 
     const request = context.switchToHttp().getRequest<SecuredRequest>();
     const principal = (await this.options.resolvePrincipal?.(request)) ?? null;
     if (!principal) throw new DomainError('UNAUTHENTICATED', 'Sign in required.');
-    const roles = metadata<string[]>(this.reflector, context, STAFF_ROLES) ?? [];
-    if (principal.type !== 'STAFF' || (roles.length > 0 && !roles.includes(principal.role)))
-      throw new DomainError('FORBIDDEN', 'Not allowed.');
+    if (group === 'staff') {
+      const roles = metadata<string[]>(this.reflector, context, STAFF_ROLES) ?? [];
+      if (principal.type !== 'STAFF' || (roles.length > 0 && !roles.includes(principal.role)))
+        throw new DomainError('FORBIDDEN', 'Not allowed.');
+    }
     request.principal = principal;
     return true;
   }
@@ -141,6 +150,10 @@ export class RateLimitGuard implements CanActivate {
     try {
       hit = await this.store.hit(bucket, client, rule.windowSeconds);
     } catch (error) {
+      if (group === 'auth') {
+        this.logger.error({ err: error }, 'Authentication rate limit unavailable');
+        throw new DomainError('UPSTREAM_UNAVAILABLE', 'Authentication is temporarily unavailable.');
+      }
       this.logger.warn({ err: error }, 'Rate limit unavailable, allowing request');
       return true;
     }
@@ -275,9 +288,9 @@ export class ZodValidationPipe<T extends z.ZodType> implements PipeTransform {
 
 @Module({})
 export class SecurityModule {
-  static forRoot(options: {
+  static forRoot<TDependencies extends unknown[]>(options: {
     inject: symbol[];
-    useFactory: (...dependencies: never[]) => SecurityOptions;
+    useFactory: (...dependencies: TDependencies) => SecurityOptions;
     imports?: ModuleMetadata['imports'];
   }): DynamicModule {
     return {

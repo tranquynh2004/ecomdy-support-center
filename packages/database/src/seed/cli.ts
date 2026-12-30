@@ -2,6 +2,7 @@ import { appEnvSchema, infraEnvShape, parseEnv } from '@ecomdy/config';
 import { z } from 'zod';
 import { createMongo } from '../client';
 import { extractHelpCenterSeed, seedHelpCenter } from './seed';
+import { seedStaffUsers } from './staff-users';
 
 async function main() {
   const flag = process.argv.indexOf('--extract');
@@ -24,6 +25,10 @@ async function main() {
     console.warn(
       `[seed] help center: ${counts.categories} categories, ${counts.articles} articles`,
     );
+    if (env.APP_ENV === 'local') {
+      const staffUsers = await seedStaffUsers(connection.db);
+      console.warn(`[seed] local staff users: ${staffUsers} inserted`);
+    }
   } finally {
     await connection.close();
   }

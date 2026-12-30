@@ -17,7 +17,11 @@ async function bootstrap() {
   configureApp(app, env);
   app.enableShutdownHooks();
 
-  await app.listen(env.PORT ?? 4000);
+  if (env.APP_ENV === 'local') {
+    await app.listen(env.listenPort, '127.0.0.1');
+  } else {
+    await app.listen(env.listenPort);
+  }
 }
 
 bootstrap().catch((error: unknown) => {
