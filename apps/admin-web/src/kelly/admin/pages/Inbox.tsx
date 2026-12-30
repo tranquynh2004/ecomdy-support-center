@@ -1,0 +1,735 @@
+'use client';
+
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react';
+import { Link, useNavigate, useSearchParams } from '@/kelly/router';
+import { Button } from '@/kelly/shared/components';
+import { api } from '../lib/adminApi';
+import type {
+  Agent,
+  Appeal,
+  Conversation,
+  ID,
+  Partner,
+  Product,
+  ReplyTimeTarget,
+} from '@/kelly/shared/types';
+import { CountBadge } from '../components/CountBadge';
+import { Dropdown } from '../components/Dropdown';
+import {
+  EmailCell,
+  KnowledgeDot,
+  KnowledgeLegend,
+  LockIcon,
+  RequestCell,
+} from '../components/ListCells';
+import { StatChip } from '../components/StatCards';
+import {
+  SplitView,
+  ViewSwitch,
+  listMorphClass,
+  useListView,
+  type SplitRow,
+} from '../components/SplitView';
+import {
+  BulkBar,
+  CheckCell,
+  CheckHead,
+  RowActions,
+  UrgencyPick,
+  inControl,
+  rowProps,
+  useBulk,
+  useListKeys,
+  type Bulk,
+} from '../components/ListTools';
+import { OwnerName } from '../components/OwnerName';
+import { PreviewPanel } from '../components/PreviewPanel';
+import { useRequestActions, type RequestActions } from '../components/RequestActions';
+import { StatusPill } from '../components/StatusPill';
+import { basePath, me } from '../lib/me';
+import { getRequestInfo } from '../lib/requestInfo';
+import { UrgencyPill } from '../components/UrgencyPill';
+import { DueCell } from '../components/DueCell';
+import { withAway } from '../lib/presence';
+import { isActiveMember } from '../lib/settings';
+import { appealsFor, runAutoEscalation, useRequestsVersion, withLocal } from '../lib/store';
+import {
+  ESCALATION_OWNER,
+  WEBSITE_PRODUCT,
+  combinedTabs,
+  ecomdySection,
+  inCombined,
+  inInbox,
+  inTab,
+  isShownProduct,
+  isSortId,
+  isTabId,
+  requestPath,
+  sortRows,
+  sorts,
+  statusLabel,
+  statusOrder,
+  statusesFor,
+  tabsFor,
+  toRows,
+  type InboxRow,
+  type SortId,
+  type TabId,
+} from '../lib/requests';
+import { todayLabel } from '../lib/time';
+import { inStat, isStatId, solvedTimes, type StatId } from '../lib/stats';
+import { useEntrance, usePresent, useSwapFade, useTabIndicator } from '../lib/motion';
+import { useToast } from '../components/Toasts';
+import s from './Inbox.module.css';
+
+/**
+ * A2 · Inbox (partner admin) and A7d · Ecomdy Inbox (Ecomdy staff): the same screen, each side's own data.
+ * Every request the chatbot couldn't solve lands here.
+ * Ecomdy sees only its own customers here (never a partner's request, not even in counts);
+ * partner requests it handles go to Escalated and Appeals.
+ * Tabs are the work queues: Mine (the default), Waiting, Escalated, Appeals, All. No Unassigned tab:
+ * every request gets an owner from the start (auto-assign, lib/owners).
+ * No stat cards: the Overview has them (and links here); the tab counts show the numbers on this page.
+ * Rows are sorted by urgency (Urgent → Normal → Low), oldest first in each group, Solved at the bottom; anything
+ * more than 1 working day late ("Very late" badge) sorts above all of them. No row tint; only Urgent requests show a red "Late by".
+ * Everything lives in the address (?tab=mine&product=…&status=…&owner=…&sort=…&page=2),
+ * so Back from a request keeps it.
+ */
+
+const PAGE_SIZE = 10;
+
+interface Loaded {
+  conversations: Conversation[];
+  team: Agent[];
+  products: Product[];
+  partners: Partner[];
+  /** Products this side runs (the filter's options). Ecomdy: its own products + "Website". */
+  myProductIds: ID[];
+  targets: ReplyTimeTarget[];
+  /** So decided appeals show "Account unblocked" / "Account stays blocked". */
+  appeals: Map<ID, Appeal>;
+}
+
+type State =
+  { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; data: Loaded };
+
+type ParamKey = 'tab' | 'product' | 'status' | 'owner' | 'sort' | 'page' | 'stat';
+
+/** Filters from ?stat= (the Overview cards link here with one): urgency, not time. */
+const INBOX_STATS: StatId[] = ['urgent', 'waiting', 'mine', 'solved'];
+
+const errorText = (e: unknown) =>
+  e instanceof Error && e.message ? e.message : 'Something went wrong. Try again.';
+
+/** The chatbot knowledge dot: true when the chatbot has an answer (lib/requestInfo). Unknown (e.g. a new request) = no. */
+const hasAnswer = (id: ID) => getRequestInfo(id)?.chatbotCanAnswer ?? false;
+
+/**
+ * `combined` (Ecomdy only, /ecomdy/requests): "All requests", the Inbox, Escalated and Appeals in one list, opened from the
+ * Overview, whose numbers count all three. Each row says which list it's in and opens there.
+ */
+export function Inbox({ combined = false }: { combined?: boolean }) {
+  const [state, setState] = useState<State>({ kind: 'loading' });
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  useToast(notice, (n) => ({ kind: n.kind, content: n.text })); // components/Toasts: 4s, pause on hover, × to close
+
+  const statParam = params.get('stat');
+  const stat: StatId | null = isStatId(statParam, INBOX_STATS) ? statParam : null;
+  const tabs = combined ? combinedTabs : tabsFor(me);
+  const tab: TabId = combined
+    ? stat === 'solved' || (!stat && params.get('tab') === 'solved')
+      ? 'solved'
+      : 'open'
+    : isTabId(params.get('tab'), me)
+      ? (params.get('tab') as TabId)
+      : 'mine';
+  // Sliding underline (counts change tab widths, so re-measure when the data or filters change).
+  const tabsRef = useTabIndicator(tab, state, params.toString());
+  const isEcomdy = me.side === 'ecomdy';
+  const base = basePath();
+  const sortParam = params.get('sort');
+  const sort: SortId = isSortId(sortParam) ? sortParam : 'urgency';
+  const statusParam = params.get('status') ?? '';
+  const ownerParam = params.get('owner') ?? '';
+  const productParam = params.get('product') ?? '';
+  const chip = usePresent(stat); // the "Showing: … ✕" chip fades out when cleared
+  const [view, setView] = useListView(); // Table (default) or Split, remembered for this browser
+  // Entrance on first load (lib/motion); later tab / filter / sort / search changes only crossfade the list.
+  const entrance = useEntrance(state.kind !== 'loading', { tabs: true });
+  const listFade = useSwapFade(params.toString());
+
+  const load = useCallback(async (): Promise<State> => {
+    try {
+      await runAutoEscalation(); // late requests move to Ecomdy before the list is shown
+      const [conversations, team, products, partners, targets] = await Promise.all([
+        api.listConversations(me),
+        api.listTeam(me),
+        api.listProducts(),
+        api.listPartners(),
+        api.listReplyTimeTargets(me),
+      ]);
+      // Partner: the products it runs. Ecomdy: products no partner runs, plus requests from the website.
+      const partnerId = me.side === 'partner' ? me.partnerId : null;
+      const myProductIds = partnerId
+        ? (partners.find((p) => p.id === partnerId)?.productIds ?? [])
+        : [
+            ...products
+              .filter((p) => !partners.some((pt) => pt.productIds.includes(p.id)))
+              .map((p) => p.id),
+            WEBSITE_PRODUCT.id,
+          ];
+      const appeals = await appealsFor(conversations);
+      return {
+        kind: 'ready',
+        data: { conversations, team, products, partners, myProductIds, targets, appeals },
+      };
+    } catch (e) {
+      return { kind: 'error', message: errorText(e) };
+    }
+  }, []);
+
+  const reload = useCallback(() => {
+    setState({ kind: 'loading' });
+    load().then(setState);
+  }, [load]);
+
+  // Load, and re-read quietly whenever a request changes (lib/store), so the Inbox always agrees with Request detail.
+  const version = useRequestsVersion();
+  useEffect(() => {
+    let live = true;
+    load().then((next) => {
+      if (!live) return;
+      // A failed quiet refresh keeps what's on screen.
+      setState((prev) => (next.kind === 'error' && prev.kind === 'ready' ? prev : next));
+    });
+    return () => {
+      live = false;
+    };
+  }, [load, version]);
+
+  /** Change one part of the address. Any change other than the page goes back to page 1. */
+  function setParam(key: ParamKey, value: string | null) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    if (key !== 'page') next.delete('page');
+    setParams(next, { replace: true });
+    setNotice(null);
+  }
+
+  /** All requests: switching tab drops a card filter that belongs to the other tab (like Escalated). */
+  function pickTab(id: TabId) {
+    if (!combined) {
+      setParam('tab', id);
+      return;
+    }
+    const next = new URLSearchParams(params);
+    if (id === 'solved') next.set('tab', id);
+    else next.delete('tab');
+    if (stat && (stat === 'solved') !== (id === 'solved')) next.delete('stat');
+    next.delete('page');
+    setParams(next, { replace: true });
+    setNotice(null);
+  }
+
+  function clearFilters() {
+    const next = new URLSearchParams(params);
+    ['product', 'status', 'owner', 'page', 'stat'].forEach((k) => next.delete(k));
+    setParams(next, { replace: true });
+  }
+
+  function onTabKey(e: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = tabs[(index + step + tabs.length) % tabs.length];
+    pickTab(next.id);
+    tabRefs.current[next.id]?.focus();
+  }
+
+  function openRow(e: MouseEvent<HTMLTableRowElement>, id: ID) {
+    // Links and buttons inside the row do their own thing.
+    if (!inControl(e)) open(id);
+  }
+  const hrefFor = (id: ID) => {
+    const c = byId.get(id);
+    return c ? requestPath(me, c) : `${base}/requests/${id}`;
+  };
+  const open = (id: ID) => navigate(hrefFor(id), { state: { from: backSearch } });
+
+  // ---------- Derived data (only when loaded) ----------
+  const data = state.kind === 'ready' ? state.data : null;
+  const conversations = data ? data.conversations.map(withLocal) : [];
+  const allRows = data ? toRows(me, conversations, data, combined ? inCombined : inInbox) : [];
+  // All requests: the products in the list. Two of them can be called "Billing", so a partner's product says whose it is.
+  const shownProducts = !data
+    ? []
+    : [...data.products, WEBSITE_PRODUCT]
+        .filter(
+          (p) =>
+            isShownProduct(p) &&
+            (combined
+              ? allRows.some((r) => r.productKey === p.id)
+              : data.myProductIds.includes(p.id)),
+        )
+        .map((p) => {
+          const partner =
+            combined &&
+            data.products.filter((x) => x.name === p.name).length > 1 &&
+            data.partners.find((x) => x.productIds.includes(p.id));
+          return partner ? { ...p, name: `${p.name} · ${partner.name}` } : p;
+        });
+  const productId = shownProducts.some((p) => p.id === productParam) ? productParam : '';
+  const statuses = combined
+    ? statusOrder.filter(
+        (st) => st === 'escalated' || st === 'blocked' || statusesFor(me).includes(st),
+      )
+    : statusesFor(me);
+  const status = statuses.some((st) => st === statusParam) ? statusParam : '';
+  // Invited (not joined yet) and removed teammates can't own requests, so they aren't owner choices.
+  const others = data ? data.team.filter((a) => a.id !== me.agentId && isActiveMember(a)) : [];
+  const ownerOptions = [
+    { value: '', label: 'Anyone' },
+    // "· Away" next to anyone who's Away (user menu): no new requests go to them.
+    {
+      value: me.agentId,
+      label: withAway(
+        `${data?.team.find((a) => a.id === me.agentId)?.firstName ?? 'Me'} (you)`,
+        me.agentId,
+      ),
+    },
+    ...others.map((a) => ({ value: a.id, label: withAway(a.firstName, a.id) })),
+    // Ecomdy's Inbox has no "Ecomdy team" owner: that's everyone here.
+    ...(isEcomdy ? [] : [{ value: 'escalation', label: ESCALATION_OWNER }]),
+  ];
+  const owner = ownerOptions.some((o) => o.value === ownerParam) ? ownerParam : '';
+  const filtersOn = Boolean(productId || status || owner || stat);
+
+  const solved = data ? solvedTimes(conversations, data.appeals) : new Map<ID, Date | null>();
+  const now = new Date();
+  // Request detail's "← Inbox" comes back to this same tab and filters.
+  // (All requests has no list of its own on Request detail, so it gives its whole address.)
+  const backSearch = `${combined ? `${base}/requests` : ''}${params.toString() ? `?${params}` : ''}`;
+  // Counts on the tabs follow the same filters as the table, so they always match the rows.
+  const dropdownFiltered = allRows.filter(
+    (r) =>
+      (!productId || r.productKey === productId) &&
+      (!status || r.status === status) &&
+      (!owner || r.ownerKey === owner),
+  );
+  // A filter from the Overview's cards (?stat=…, shown as the "Showing: …" chip) narrows the table and tab counts too.
+  const filtered = stat
+    ? dropdownFiltered.filter((r) => inStat(r, stat, solved.get(r.id) ?? null, now))
+    : dropdownFiltered;
+  const counts = Object.fromEntries(
+    tabs.map((t) => [t.id, filtered.filter((r) => inTab(r, t.id, me.agentId)).length]),
+  ) as Record<TabId, number>;
+  const rows = sortRows(
+    filtered.filter((r) => inTab(r, tab, me.agentId)),
+    sort,
+  );
+  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const page = Math.min(pageCount, Math.max(1, Number(params.get('page')) || 1));
+  const pageRows = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const currentTab = tabs.find((t) => t.id === tab)!;
+  // Header line: everything still open in this Inbox (not affected by filters), like the sidebar count.
+  const openCount = allRows.filter((r) => !r.done).length;
+  const sortNote = sorts.find((x) => x.id === sort)!.note;
+  // Split view: every row of the tab (no pages; the list scrolls), each with its request for the preview.
+  const byId = new Map(conversations.map((c) => [c.id, c]));
+  // Row tools (components/ListTools): pickers, right-click menu, ticks + bulk bar, side preview, keyboard extras.
+  const ra = useRequestActions(data?.team ?? [], {
+    onChanged: () => bulk.clear(),
+    onSolved: () => bulk.clear(),
+  });
+  const bulk = useBulk(view === 'table' ? pageRows.map((r) => byId.get(r.id)!) : []);
+  const [previewId, setPreviewId] = useState<ID | null>(null);
+  const previewRow = view === 'table' ? allRows.find((r) => r.id === previewId) : undefined;
+  useListKeys({
+    byId,
+    ra,
+    open,
+    preview: previewRow ? previewId : null,
+    setPreview: setPreviewId,
+    bulk,
+  });
+  const splitRows: SplitRow[] =
+    view === 'split' ? rows.map((r) => ({ ...r, conversation: byId.get(r.id)! })) : [];
+  const emptyNode = (
+    <>
+      <p>{filtersOn ? 'No requests match these filters.' : currentTab.empty}</p>
+      {filtersOn && (
+        <Button variant="link" onClick={clearFilters}>
+          Clear filters
+        </Button>
+      )}
+    </>
+  );
+
+  return (
+    <main className={`${s.inbox} ${s.listPage}`} {...entrance.attrs}>
+      <header className={s.header}>
+        <div className={`${s.titleBlock} enter-title`}>
+          <h1>{combined ? 'All requests' : isEcomdy ? 'Ecomdy Inbox' : 'Inbox'}</h1>
+          <p className={s.subtitle}>
+            {data && `${openCount} open ${openCount === 1 ? 'request' : 'requests'} · `}
+            {todayLabel()}
+          </p>
+        </div>
+        {data && (
+          <div className={`${s.filters} enter-filters`}>
+            <Dropdown
+              chip
+              label="Product"
+              value={productId}
+              onChange={(v) => setParam('product', v)}
+              options={[
+                { value: '', label: 'All products' },
+                ...shownProducts.map((p) => ({ value: p.id, label: p.name })),
+              ]}
+            />
+            <Dropdown
+              chip
+              label="Status"
+              value={status}
+              onChange={(v) => setParam('status', v)}
+              options={[
+                { value: '', label: 'All statuses' },
+                ...statuses.map((st) => ({ value: st, label: statusLabel[st] })),
+              ]}
+            />
+            <Dropdown
+              chip
+              label="Owner"
+              value={owner}
+              onChange={(v) => setParam('owner', v)}
+              options={ownerOptions}
+            />
+            <Dropdown
+              chip
+              label="Sort"
+              value={sort}
+              onChange={(v) => setParam('sort', v === 'urgency' ? null : v)}
+              options={sorts.map((x) => ({ value: x.id, label: x.label }))}
+            />
+          </div>
+        )}
+      </header>
+
+      {/* No stat cards here: they live on the Overview (its cards link to these tabs and filters). The tab counts do the job. */}
+
+      <div className={`${s.tabsRow} enter-tabs`}>
+        <div
+          ref={tabsRef}
+          className={`${s.tabs} motion-tabs`}
+          role="tablist"
+          aria-label="Request queues"
+        >
+          {tabs.map((t, i) => (
+            <button
+              key={t.id}
+              ref={(el) => {
+                tabRefs.current[t.id] = el;
+              }}
+              type="button"
+              role="tab"
+              id={`tab-${t.id}`}
+              aria-selected={tab === t.id}
+              aria-controls="inbox-panel"
+              tabIndex={tab === t.id ? 0 : -1}
+              className={s.tab}
+              onClick={() => pickTab(t.id)}
+              onKeyDown={(e) => onTabKey(e, i)}
+            >
+              {t.label}
+              {data && <CountBadge n={counts[t.id]} className={s.count} />}
+            </button>
+          ))}
+        </div>
+        <ViewSwitch view={view} onChange={setView} />
+      </div>
+
+      {/* key: the content fades in when the tab changes. */}
+      <section
+        key={tab}
+        id="inbox-panel"
+        role="tabpanel"
+        aria-labelledby={`tab-${tab}`}
+        className={`${s.panel} motion-fade`}
+      >
+        {data && chip.item && (
+          <StatChip id={chip.item} leaving={chip.leaving} onClear={() => setParam('stat', null)} />
+        )}
+
+        {state.kind === 'error' && (
+          <div className={s.error} role="alert">
+            <p>⚠ Couldn't load requests. {state.message}</p>
+            <Button variant="secondary" onClick={reload}>
+              Retry
+            </Button>
+          </div>
+        )}
+
+        {state.kind === 'loading' && <LoadingTable />}
+
+        {data && view === 'split' && (
+          <div className="enter-list" style={{ minWidth: 0 }}>
+            <SplitView
+              rows={splitRows}
+              team={data.team}
+              appeals={data.appeals}
+              now={now}
+              hrefFor={hrefFor}
+              backSearch={backSearch}
+              notify={(text) => setNotice({ kind: 'ok', text })}
+              onRowMenu={(c, at) => ra.rowMenu(c, at, { open: () => open(c.id) })}
+              empty={emptyNode}
+              titleDot={combined ? undefined : (r) => <KnowledgeDot yes={hasAnswer(r.id)} />}
+              metaAfter={(r) => (
+                <>
+                  {combined && <ListTag c={r.conversation} />}
+                  <UrgencyPill urgency={r.urgency} dot />
+                </>
+              )}
+            />
+          </div>
+        )}
+
+        {data && view === 'table' && rows.length === 0 && (
+          <div className={`${s.empty} ${listMorphClass} enter-list`}>{emptyNode}</div>
+        )}
+
+        {data && view === 'table' && rows.length > 0 && (
+          // listMorphClass: this card morphs into Split's left column (and back) when the view changes.
+          <div className={`admin-table-card ${s.card} ${listMorphClass}`}>
+            <div className="admin-table-scroll">
+              <table
+                className={`admin-table ${s.table} ${s.withUrgency}`}
+                data-selecting={bulk.picked.length ? '' : undefined}
+              >
+                <caption className="sr-only">
+                  {currentTab.label} requests. {sortNote}.
+                </caption>
+                <Head bulk={bulk} />
+                {/* Rows come in one by one on first load; after that a change of tab / filter / page crossfades. */}
+                <tbody key={params.toString()} className={`enter-rows ${listFade}`}>
+                  {pageRows.map((r) => (
+                    <Row
+                      key={r.id}
+                      row={r}
+                      c={byId.get(r.id)!}
+                      ra={ra}
+                      bulk={bulk}
+                      previewed={r.id === previewId}
+                      onPreview={() => setPreviewId(r.id)}
+                      onGo={() => open(r.id)}
+                      now={now}
+                      backSearch={backSearch}
+                      href={hrefFor(r.id)}
+                      combined={combined}
+                      onOpen={(e) => openRow(e, r.id)}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <footer className={`admin-table-footer ${s.footer}`}>
+              <span>{sortNote}</span>
+              <div className={s.footerRight}>
+                <span aria-live="polite">
+                  Showing {pageRows.length} of {rows.length}
+                </span>
+                {/* Previous / Next only when there's more than one page. */}
+                {pageCount > 1 && (
+                  <nav className={s.pager} aria-label="Pages">
+                    <Button
+                      variant="secondary"
+                      className={s.small}
+                      disabled={page <= 1}
+                      onClick={() => setParam('page', String(page - 1))}
+                    >
+                      Previous
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      className={s.small}
+                      disabled={page >= pageCount}
+                      onClick={() => setParam('page', String(page + 1))}
+                    >
+                      Next
+                    </Button>
+                  </nav>
+                )}
+              </div>
+            </footer>
+          </div>
+        )}
+
+        {/* What the dot before each title means (Table and Split). */}
+        {data && rows.length > 0 && !combined && <KnowledgeLegend />}
+
+        {/* 🔒 note: one line under the table, like Escalated, Appeals and Common issues (table.css). */}
+        {isEcomdy && !combined && (
+          <p className="admin-table-note">
+            <LockIcon />
+            Partner requests only show here when they're escalated.
+            <Link to={`${base}/escalated`} className={s.privacyLink}>
+              Go to Escalated →
+            </Link>
+          </p>
+        )}
+      </section>
+
+      <BulkBar bulk={bulk} ra={ra} />
+      {data && previewRow && (
+        <PreviewPanel
+          c={byId.get(previewRow.id)!}
+          row={previewRow}
+          team={data.team}
+          ra={ra}
+          from={backSearch}
+          href={hrefFor(previewRow.id)}
+          onClose={() => setPreviewId(null)}
+        />
+      )}
+      {ra.ui}
+    </main>
+  );
+}
+
+/** All requests: which list the row is in. */
+const LIST_NAME = { inbox: 'Inbox', escalated: 'Escalated', appeals: 'Appeal' };
+const ListTag = ({ c }: { c: Conversation }) => (
+  <span className={s.listTag} data-list-tag>
+    {LIST_NAME[ecomdySection(c)]}
+  </span>
+);
+
+function Head({ bulk }: { bulk?: Bulk }) {
+  return (
+    <thead>
+      <tr>
+        <CheckHead bulk={bulk} />
+        <th scope="col">Urgency</th>
+        <th scope="col">Request</th>
+        <th scope="col">
+          Reply due <span className="admin-table-unit">(working time)</span>
+        </th>
+        <th scope="col">Customer email</th>
+        <th scope="col">Status</th>
+        <th scope="col">Owner</th>
+        <th scope="col">Product</th>
+        <th scope="col" className="admin-table-chevron">
+          <span className="sr-only">Actions</span>
+        </th>
+      </tr>
+    </thead>
+  );
+}
+
+function Row({
+  row,
+  c,
+  ra,
+  bulk,
+  previewed,
+  onPreview,
+  onGo,
+  now,
+  backSearch,
+  href,
+  combined,
+  onOpen,
+}: {
+  row: InboxRow;
+  c: Conversation;
+  ra: RequestActions;
+  bulk: Bulk;
+  previewed: boolean;
+  onPreview: () => void;
+  onGo: () => void;
+  now: Date;
+  backSearch: string;
+  href: string;
+  combined: boolean;
+  onOpen: (e: MouseEvent<HTMLTableRowElement>) => void;
+}) {
+  return (
+    <tr
+      className={['admin-table-row', s.row, row.status === 'solved' && s.solvedRow]
+        .filter(Boolean)
+        .join(' ')}
+      onClick={onOpen}
+      data-on={previewed || bulk.has(c.id) ? '' : undefined}
+      {...rowProps(c, ra, { open: onGo, preview: onPreview })}
+    >
+      <CheckCell c={c} bulk={bulk} />
+      {/* Urgency first: the list is sorted by it. The Urgency rules board's dot + word, not a pill. */}
+      <td className={s.urgencyCell}>
+        <UrgencyPick c={c} row={row} ra={ra} />
+      </td>
+      {/* Short title (falls back to the customer's first message), cut to one line. */}
+      <RequestCell
+        to={href}
+        from={backSearch}
+        title={row.title}
+        meta={
+          <span className={s.metaLine}>
+            #{row.id}
+            {combined && <ListTag c={c} />}
+          </span>
+        }
+        dot={combined ? undefined : <KnowledgeDot yes={hasAnswer(row.id)} focusable />}
+      />
+      {/* One line: "Late · 5h" bold red, "Very late · 13 days" red badge, grey otherwise; full text on hover. */}
+      <DueCell row={row} now={now} />
+      <EmailCell email={row.email} verified={row.emailVerified} />
+      <td>
+        <StatusPill status={row.status} note={row.accountNote} />
+      </td>
+      {/* Every request has an owner from the start (auto-assign); "Auto" when the rule picked them. */}
+      <td>
+        <OwnerName row={row} />
+      </td>
+      <td data-cut>{row.productName}</td>
+      <RowActions c={c} ra={ra} onOpen={onGo} onPreview={onPreview} />
+    </tr>
+  );
+}
+
+function LoadingTable() {
+  return (
+    <div className={`admin-table-card ${s.card}`}>
+      <div className="admin-table-scroll">
+        <table className={`admin-table ${s.table} ${s.withUrgency}`} aria-busy="true">
+          <caption className="sr-only">Loading requests…</caption>
+          <Head />
+          <tbody aria-hidden="true">
+            {Array.from({ length: 5 }, (_, i) => (
+              <tr key={i}>
+                {Array.from({ length: 9 }, (_, j) => (
+                  <td key={j}>
+                    <span className={s.bar} />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <span className="sr-only" role="status">
+        Loading requests…
+      </span>
+    </div>
+  );
+}

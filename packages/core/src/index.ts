@@ -5,9 +5,23 @@ import { createAuditService } from './modules/audit';
 import { createOutboxService } from './modules/outbox';
 import { createWebhookService } from './modules/webhooks';
 import { createHelpCenterService, createMongoHelpCenterRepository } from './modules/help-center';
+import {
+  createConversationsService,
+  createMongoConversationRepository,
+} from './modules/conversations';
+import { createBotAnswersService, createMongoBotAnswerRepository } from './modules/chatbot';
+import {
+  createSavedRepliesService,
+  createMongoSavedReplyRepository,
+} from './modules/saved-replies';
+import { can, createIdentityAuthService } from './modules/identity';
 
 export * from './shared/scope';
 export * from './shared/errors';
+export * from './modules/identity';
+export * from './modules/conversations';
+export * from './modules/chatbot';
+export * from './modules/saved-replies';
 export * from './modules/help-center';
 export * from './shared/transaction';
 export * from './modules/outbox';
@@ -29,10 +43,15 @@ export interface CoreDeps {
  */
 export function createCore(deps: CoreDeps) {
   const outbox = createOutboxService(deps);
+  const audit = createAuditService(deps);
   return {
     deps,
+    identity: { can, auth: createIdentityAuthService({ ...deps, audit }) },
     helpCenter: createHelpCenterService(createMongoHelpCenterRepository(deps.db)),
-    audit: createAuditService(deps),
+    conversations: createConversationsService(createMongoConversationRepository(deps.db)),
+    botAnswers: createBotAnswersService(createMongoBotAnswerRepository(deps.db)),
+    savedReplies: createSavedRepliesService(createMongoSavedReplyRepository(deps.db)),
+    audit,
     outbox,
     webhooks: createWebhookService({ ...deps, outbox }),
   };

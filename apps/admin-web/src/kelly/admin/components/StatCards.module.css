@@ -1,0 +1,203 @@
+/* Stat tiles (asset-card style) above the Inbox / Escalated lists. Colours come from ../theme.css. Amber is never used here (amber = Escalated). */
+
+/* Equal tiles (4 on the request lists, 3 on Common issues): plain white, 1px grey border, a soft neutral shadow.
+   Colour only shows on hover, keyboard focus and an active filter (a glow in the tile's own colour). */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(var(--tile-count, 4), minmax(0, 1fr));
+  gap: var(--space-4);
+}
+@media (max-width: 1099px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* Below 1100px: always 2 per row (never 1), however narrow. */
+
+/* Compact: number + icon, then the label, then its hint right under it (about 116px tall, was 150px). */
+.tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+  box-sizing: border-box;
+  padding: var(--space-4) 20px;
+  border: 1px solid #e5e7eb;
+  border-radius: 20px;
+  background: var(--color-card);
+  box-shadow:
+    0 1px 3px rgba(17, 24, 39, 0.06),
+    0 4px 12px rgba(17, 24, 39, 0.05);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  transition:
+    box-shadow var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+  --color-text-secondary: var(--color-text-secondary-white);
+  /* The glow: 0 6px 24px, the tile's colour at 22%. */
+  --glow: 0 6px 24px color-mix(in srgb, var(--tone) 22%, transparent);
+}
+
+/*
+ * Tones: --tone (glow + border on hover / focus / filter on), --icon-bg (icon square), --tile-accent (icon + note).
+ * Notes are ≥ 4.5:1 on white.
+ */
+.red {
+  --tone: #b91c1c;
+  --icon-bg: #fee2e2;
+  --tile-accent: #b91c1c;
+} /* Late now above 0: rgb(185,28,28) */
+.grey {
+  --tone: #9ca3af;
+  --icon-bg: #f3f4f6;
+  --tile-accent: #4b5563;
+} /* Late now at 0: rgb(156,163,175) */
+.main {
+  --tone: var(--color-main);
+  --icon-bg: var(--color-main-light);
+  --tile-accent: var(--color-main);
+} /* rgb(47,43,198) */
+.green {
+  --tone: #15803d;
+  --icon-bg: #dcfce7;
+  --tile-accent: #15803d;
+} /* Solved: rgb(21,128,61) */
+/* Solved's note ("Last week: 4") is a comparison, not good news: grey, not green. */
+.green .note {
+  color: #6b7280;
+}
+
+/* Hover (every tile) and keyboard focus (the filter tiles): glow in its own colour, border in that colour, 2px lift. */
+.tile:hover,
+.clickable:focus-visible {
+  border-color: var(--tone);
+  box-shadow: var(--glow);
+  transform: translateY(-2px);
+}
+.clickable {
+  cursor: pointer;
+}
+.clickable:focus-visible {
+  outline: none;
+  box-shadow: var(--glow), var(--focus-ring);
+}
+/* Filter on: the glow stays, with a 2px border in the tile colour (the 1px border + a 1px inset ring, so nothing moves). */
+.clickable[aria-pressed='true'] {
+  border-color: var(--tone);
+  box-shadow:
+    var(--glow),
+    inset 0 0 0 1px var(--tone);
+}
+.clickable[aria-pressed='true']:focus-visible {
+  box-shadow:
+    var(--glow),
+    inset 0 0 0 1px var(--tone),
+    var(--focus-ring);
+}
+/* Reduced motion: glow only, no lift. */
+@media (prefers-reduced-motion: reduce) {
+  .tile:hover,
+  .clickable:focus-visible {
+    transform: none;
+  }
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.value {
+  color: var(--color-text);
+  font: 700 28px / 34px var(--font-heading);
+  font-variant-numeric: tabular-nums;
+}
+.red .value {
+  color: #b91c1c;
+} /* Late now above 0; other numbers #1F2937 */
+.label {
+  color: var(--color-text-secondary-tint);
+  font-size: var(--admin-body);
+  line-height: 20px;
+}
+
+.iconBox {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--icon-bg);
+  color: var(--tile-accent);
+}
+.note {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tile-accent);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Loading: the same white tiles with grey placeholders. */
+.loading {
+  pointer-events: none;
+  --icon-bg: #f3f4f6;
+  animation: shimmer 1.2s ease-in-out infinite;
+}
+.bar {
+  display: block;
+  width: 56px;
+  height: 34px;
+  border-radius: 6px;
+  background: var(--color-border);
+}
+
+/* ---------- "Showing: Late now ✕" ---------- */
+.chipRow {
+  margin: 0;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-main);
+  border-radius: var(--radius-round);
+  background: var(--color-main-light);
+  color: var(--color-main);
+  font: 600 var(--admin-small) / 1.5 var(--font-body);
+  cursor: pointer;
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+.chip:hover {
+  background: var(--color-card);
+}
+.chip:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.x {
+  font-size: var(--admin-small);
+}
+
+/* Loading placeholder: a soft pulse while loading only (reduced motion: off, theme.css). */
+@keyframes shimmer {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* A tile that is a link (Overview): no underline. */
+.link {
+  text-decoration: none;
+}

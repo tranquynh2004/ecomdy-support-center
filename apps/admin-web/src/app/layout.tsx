@@ -1,11 +1,7 @@
 import type { Metadata } from 'next';
 import { Inter, Montserrat } from 'next/font/google';
 import type { ReactNode } from 'react';
-import '@ecomdy/ui/tokens.css';
-import '@ecomdy/ui/styles.css';
-import './globals.css';
-import './theme.css';
-import './table.css';
+import '@/kelly/shared/tokens/tokens.css';
 
 const inter = Inter({
   subsets: ['latin'],

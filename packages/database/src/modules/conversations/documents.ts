@@ -1,0 +1,57 @@
+import { z } from 'zod';
+import {
+  conversationEntrySchema,
+  conversationStatusSchema,
+  handledBySchema,
+  issueTypeSchema,
+} from '@ecomdy/contracts';
+import { ObjectId } from 'mongodb';
+
+export const CONVERSATIONS = 'conversations';
+export const MESSAGES = 'messages';
+
+const objectIdSchema = z.instanceof(ObjectId);
+
+export const conversationDocSchema = z.object({
+  _id: objectIdSchema,
+  seedKey: z.string().min(1),
+  title: z.string().nullable(),
+  summary: z.string().nullable(),
+  customer: z.object({
+    email: z.string(),
+    knownAccount: z.boolean(),
+    productIds: z.array(objectIdSchema),
+    accountId: z.string().optional(),
+  }),
+  productId: objectIdSchema.nullable(),
+  partnerId: objectIdSchema.nullable(),
+  handledBy: handledBySchema,
+  escalation: z
+    .object({
+      state: z.enum(['ESCALATED', 'SENT_BACK']),
+      note: z.string(),
+      agentId: objectIdSchema,
+      at: z.date(),
+    })
+    .nullable(),
+  entry: conversationEntrySchema,
+  issueType: issueTypeSchema.nullable(),
+  status: conversationStatusSchema,
+  assigneeId: objectIdSchema.nullable(),
+  appealId: objectIdSchema.nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+});
+export type ConversationDoc = z.infer<typeof conversationDocSchema>;
+
+export const messageDocSchema = z.object({
+  _id: objectIdSchema,
+  seedKey: z.string().min(1),
+  conversationId: objectIdSchema,
+  from: z.enum(['BOT', 'CUSTOMER', 'TEAM']),
+  text: z.string(),
+  sentAt: z.date(),
+  agentId: objectIdSchema.optional(),
+  articleIds: z.array(z.string()).optional(),
+});
+export type MessageDoc = z.infer<typeof messageDocSchema>;

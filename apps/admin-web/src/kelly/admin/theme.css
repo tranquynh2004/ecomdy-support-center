@@ -98,6 +98,13 @@
   font: 400 var(--admin-body) / 1.5 var(--font-body);
 }
 
+.admin-theme,
+.admin-theme *,
+.admin-theme *::before,
+.admin-theme *::after {
+  box-sizing: border-box;
+}
+
 /*
  * --- Motion: the only durations and easings the admin uses ---
  * Also set on <html> while the admin is open: view transition layers (::view-transition-*) hang off <html>,

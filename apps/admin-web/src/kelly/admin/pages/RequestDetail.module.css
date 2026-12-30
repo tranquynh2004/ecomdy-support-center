@@ -1,0 +1,669 @@
+/* A3 Request detail. Colours, sizes and fonts come from ../theme.css. */
+
+.page {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.back {
+  justify-self: start;
+  color: var(--color-main);
+  font: 600 var(--admin-body) / 20px var(--font-body);
+  text-decoration: none;
+}
+.back:hover {
+  text-decoration: underline;
+}
+.back:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: 4px;
+}
+
+/* ---------- 1. Top bar ---------- */
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.heading {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.title {
+  margin: 0;
+}
+
+/*
+ * The details row: status pill, then "#c-3". When it is too narrow it wraps between items.
+ */
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  font-size: var(--admin-body);
+  line-height: 24px;
+}
+.metaItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+.meta dt {
+  color: #6b7280;
+  font-size: var(--admin-body);
+  font-weight: 400;
+}
+.meta dd {
+  margin: 0;
+  color: #1f2937;
+  font-weight: 400;
+}
+.meta dd.id {
+  color: #6b7280;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.solve {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+}
+/* A7b: "Assign to teammate" has its label above, so the button lines up with the dropdown's bottom. */
+.escalatedActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.solveHint {
+  color: var(--color-text-secondary);
+  font-size: var(--admin-small);
+}
+
+/* ---------- Banners ---------- */
+.banner {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--status-escalated-bg);
+  border-left: 4px solid var(--status-escalated-text);
+  border-radius: var(--radius);
+  background: var(--color-card);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.banner strong {
+  color: var(--status-escalated-text);
+}
+/* "Sent back to your team": one line. The reason is cut with "…"; "Show more" opens it in full. */
+.bannerLine {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+}
+.bannerLine strong {
+  flex: none;
+}
+.bannerCut {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bannerFull {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.bannerMore {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-main);
+  font: 600 var(--admin-body) / 20px var(--font-body);
+  cursor: pointer;
+}
+.bannerMore:hover {
+  text-decoration: underline;
+}
+.bannerMore:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: 4px;
+}
+
+/* ---------- Columns ---------- */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: start;
+  gap: var(--space-6);
+}
+/* Properties stay next to the chat down to 1000px; the right column just gets narrower first. */
+@media (max-width: 1199px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr) 288px;
+    gap: var(--space-4);
+  }
+}
+@media (max-width: 999px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+}
+/* Middle: (Appeal card) → summary → chat card → composer, top to bottom, all in normal flow. */
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.side {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* Composer (+ an appeal's decision bar right above it): directly under the chat card, in normal flow. It never
+   covers a message: the messages scroll inside the chat card instead (.chatScroll). */
+.composer {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* Appeals: "Decide this appeal" + Ask for more info · Keep block · Unblock, in the Appeal card under the proof. */
+.decisionBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.decisionText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+/* In the Appeal card, right under the proof: a row split off by a line, not a card of its own. */
+.decisionInCard {
+  padding: var(--space-3) 0 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0;
+  background: none;
+}
+.decisionTitle {
+  margin: 0;
+  font: 600 var(--admin-card) / 1.4 var(--font-body);
+}
+
+/* ---------- 2. Middle ---------- */
+.summary {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  background: var(--color-main-light);
+  border-radius: var(--radius-card);
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+.summary h2 {
+  margin: 0;
+  color: var(--color-main);
+}
+.summary p {
+  margin: 0;
+}
+
+.chat {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.sectionTitle {
+  margin: 0;
+  font: 600 var(--admin-card) / 1.4 var(--font-body);
+}
+/* The chat's messages scroll inside the card. Height set in JS (RequestDetail useChatPanel), so the composer below
+   is on screen at 1440 × 900 and never moves. Scrolling stops at the panel's ends (doesn't carry on to the page). */
+.chatScroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-right: calc(
+    var(--space-6) * -1 + var(--space-2)
+  ); /* the scrollbar sits near the card's edge */
+  padding-right: calc(var(--space-6) - var(--space-2));
+  border-radius: var(--radius);
+}
+.chatScroll:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Customer on the LEFT; chatbot and staff on the RIGHT, with their icon / avatar beside the bubble. */
+.message {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-end;
+  max-width: 70%;
+}
+.bot,
+.team {
+  align-self: flex-end;
+}
+.body {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+  min-width: 0;
+}
+.bot .body,
+.team .body {
+  justify-items: end;
+}
+/* Name · time, one line above the bubble */
+.sender {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: 500 var(--admin-small) / 1.3 var(--font-body);
+}
+.bubble {
+  padding: 10px var(--space-3);
+  border-radius: 12px;
+  color: var(--color-text);
+  font-size: var(--admin-body);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.customer .bubble {
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.bot .bubble {
+  background: var(--color-bot-bubble);
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+.team .bubble {
+  background: var(--color-main-light);
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+.botIcon,
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-round);
+}
+.botIcon {
+  background: var(--color-bot-bubble);
+  color: var(--color-text-secondary);
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+.avatar {
+  background: var(--color-main);
+  color: var(--color-on-primary);
+  font: 600 var(--admin-small) / 1 var(--font-body);
+}
+
+/* Attachments: a file chip, not an emoji */
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  white-space: normal;
+}
+.file {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: var(--color-bot-bubble);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-round);
+  font: 500 var(--admin-small) / 1.3 var(--font-body);
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+.fileIcon {
+  flex: none;
+  color: var(--color-text-secondary);
+}
+
+/* Events: centred divider, line on each side */
+.event {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: 500 var(--admin-small) / 1.3 var(--font-body);
+  text-align: center;
+}
+.event::before,
+.event::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--color-border);
+}
+
+/* Internal notes in the chat: quiet. A pale fill and a 3px yellow left edge (no bright block), and the
+   "🔒 Internal note" label in the note's yellow-brown, so it never reads like a reply the customer saw. */
+.note {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-note);
+  border-left: 3px solid var(--color-note-edge);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+.note .noteLabel {
+  color: var(--color-note-label);
+}
+.note p,
+.partnerNote p {
+  margin: 0;
+}
+/* A7b: the partner's notes, in their own colour (purple, dashed, "🔒 Partner note") so Ecomdy never mixes them up
+   with its own notes (yellow) or with a staff reply (solid main light). */
+.partnerNote {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-partner-note);
+  border: 1px dashed var(--color-partner-note-border);
+  border-radius: var(--radius);
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+.noteLabel {
+  font: 600 var(--admin-small) / 1.3 var(--font-body);
+}
+.noteText {
+  white-space: pre-wrap;
+}
+.noteMeta {
+  color: var(--color-text-secondary);
+  font-size: var(--admin-small);
+}
+
+/* ---------- 3. Right panel ---------- */
+.nextAction {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-main);
+  border-radius: var(--radius-card);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.nextAction h2 {
+  margin: 0;
+}
+.nextAction p {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* After Solve: offer to teach the chatbot. */
+.botOffer {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--color-main-light);
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+.botOffer p {
+  margin: 0 0 var(--space-1);
+}
+
+.card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+.cardTitle {
+  margin: 0;
+  font: 600 var(--admin-card) / 1.4 var(--font-body);
+}
+/* "Past requests": same look as the other labels in the panel (Email, Product, Account ID). */
+.factLabel {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-secondary);
+  font: 400 var(--admin-small) / 1.5 var(--font-body);
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+.facts dt {
+  color: var(--color-text-secondary);
+  font-size: var(--admin-small);
+}
+.facts dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.email {
+  display: block;
+  overflow-wrap: anywhere;
+} /* a long email wraps inside the card */
+.tagVerified,
+.tagMissing,
+.tagNone {
+  display: inline-block;
+  margin-top: var(--space-1);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-round);
+  font: 500 var(--admin-small) / 20px var(--font-body);
+}
+.tagVerified {
+  background: var(--tag-verified-bg);
+  color: var(--tag-verified-text);
+}
+.tagMissing {
+  background: var(--tag-missing-bg);
+  color: var(--tag-missing-text);
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+/* Email is optional: the customer gave none (outline, so it doesn't read like "not found"). */
+.tagNone {
+  background: none;
+  color: var(--tag-missing-text);
+  box-shadow: inset 0 0 0 1px var(--color-control-border);
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+.past {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pastLink {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2);
+  border-radius: var(--radius);
+  color: var(--color-text);
+  text-decoration: none;
+}
+.pastLink:hover {
+  background: var(--color-main-light);
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+.pastLink:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.pastTitle {
+  font-weight: 600;
+}
+/* Top-aligned with a 24px line, so #id sits centred on the pill even when a note hangs below it. */
+.pastMeta {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--admin-small);
+  line-height: 24px;
+}
+
+/* ---------- Modals ---------- */
+.modalText {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-3);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius);
+  font: 400 var(--admin-body) / 20px var(--font-body);
+  resize: vertical;
+}
+.modalText:focus {
+  outline: none;
+  border-color: var(--color-main);
+  box-shadow: var(--focus-ring);
+}
+.modalText[aria-invalid='true'] {
+  border-color: var(--color-text);
+}
+.modalError {
+  margin: 0;
+  font-weight: 600;
+}
+.modalHint {
+  margin: calc(var(--space-1) * -1) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--admin-small);
+}
+
+.quote {
+  white-space: pre-wrap;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-page);
+  border-radius: var(--radius);
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+
+/* ---------- States ---------- */
+.state {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+.state h1,
+.state p {
+  margin: 0;
+}
+
+.skeleton {
+  display: grid;
+  gap: var(--space-3);
+}
+.bar {
+  animation: shimmer 1.2s ease-in-out infinite;
+  display: block;
+  height: 14px;
+  border-radius: 6px;
+  background: var(--color-border);
+  --color-text-secondary: var(--color-text-secondary-tint);
+}
+
+/* ---------- A7b Escalated request (Ecomdy) ---------- */
+.whyCard {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-6);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--status-escalated-text);
+  border-radius: var(--radius-card);
+  --color-text-secondary: var(--color-text-secondary-white);
+}
+.whyCard p {
+  margin: 0;
+}
+.whyMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+}
+.whyNote {
+  font-weight: 500;
+  white-space: pre-wrap;
+}
+.whyTried {
+  color: var(--color-text-secondary);
+  font-size: var(--admin-small);
+}
+.whyTried strong {
+  color: var(--color-text);
+  font-weight: 600;
+}
+/* Above the reply box: what the customer sees as the sender. */
+/* Same left edge as the chat card's messages (its 24px side padding), so it never looks cut off. */
+
+/* A7e: the white-label hint above Unblock / Keep block (partner customers). */
+.actionsWrap {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-1);
+}
+.customerSeesTop {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--admin-small);
+}
+
+/* Loading placeholder: a soft pulse while loading only (reduced motion: off, theme.css). */
+@keyframes shimmer {
+  50% {
+    opacity: 0.55;
+  }
+}
+.dueGrey {
+  color: var(--color-text-secondary);
+}
