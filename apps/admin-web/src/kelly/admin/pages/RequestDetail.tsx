@@ -85,17 +85,17 @@ import { useToast } from '../components/Toasts';
 import s from './RequestDetail.module.css';
 
 /**
- * A3 Â· Request detail (partner admin). Where the admin solves the request without leaving the page.
- * Top bar (title, status, number, actions) Â· chat + reply box Â· right panel (next action, customer).
+ * A3 · Request detail (partner admin). Where the admin solves the request without leaving the page.
+ * Top bar (title, status, number, actions) · chat + reply box · right panel (next action, customer).
  * Every status change goes through lib/store, so the Inbox and the sidebar count show the same thing.
  *
- * A7b Â· Escalated request (Ecomdy, /ecomdy/escalated/:id): the same page for a partner request escalated to
- * Ecomdy. Adds "Why it came up" + "What the partner tried", the FULL history (partner staff as "Hoa Â· Brightway Ads",
+ * A7b · Escalated request (Ecomdy, /ecomdy/escalated/:id): the same page for a partner request escalated to
+ * Ecomdy. Adds "Why it came up" + "What the partner tried", the FULL history (partner staff as "Hoa · Brightway Ads",
  * partner notes in their own colour), Reply & solve and Send back to partner.
  * Owner: every request has one from the start (auto-assign, lib/owners). Only the team leader sees Reassign (in Properties).
  * Ecomdy's own internal notes never show on the partner side.
  *
- * A7e Â· Ecomdy appeal (/ecomdy/appeals/:id): the A4 appeal page for a block Ecomdy placed, on its own customer
+ * A7e · Ecomdy appeal (/ecomdy/appeals/:id): the A4 appeal page for a block Ecomdy placed, on its own customer
  * or a partner's. Same Unblock / Keep block. A partner customer's appeal shows the partner's name, and Ecomdy's
  * reply reaches the customer under the partner's brand (white label), never as Ecomdy.
  *
@@ -458,22 +458,22 @@ function RequestDetail({ id }: { id: ID }) {
   // A4: only the team that placed the block decides, and only once.
   const canDecide = mine && Boolean(appeal) && !decided && block?.blockedBy === me.side;
   const blockedByName = !block
-    ? 'â€”'
+    ? '—'
     : block.blockedBy !== me.side
       ? 'Ecomdy'
       : (team.find((a) => a.id === block.blockedByAgentId)?.firstName ??
         (me.side === 'ecomdy' ? 'Ecomdy team' : 'Your team')); // matches the Appeals list
-  const nameOf = (agentId: ID | null) => (agentId ? staffName(me, agentId, team) : 'â€”');
+  const nameOf = (agentId: ID | null) => (agentId ? staffName(me, agentId, team) : '—');
   // While Send & solve still plays, the new reply doesn't unlock Solve in the top bar yet.
   const staffReplied = hasRealReply(isOnShow(id) && !ra.busy.has(id) ? state.data.c : c); // a question from "Ask for more info" doesn't count
   const changedBy = (agentId: ID) => {
     const a = agents.find((x) => x.id === agentId);
     if (!a) return ESCALATION_OWNER;
     if (a.team !== me.side)
-      return me.side === 'partner' ? ESCALATION_OWNER : `${a.firstName} Â· ${partnerName}`;
+      return me.side === 'partner' ? ESCALATION_OWNER : `${a.firstName} · ${partnerName}`;
     return a.id === me.agentId ? `${a.firstName} (you)` : a.firstName;
   };
-  /** History line: "Linh", "Hoa Â· Brightway Ads" (on Ecomdy's side), or "Ecomdy team" (partners never see Ecomdy names). */
+  /** History line: "Linh", "Hoa · Brightway Ads" (on Ecomdy's side), or "Ecomdy team" (partners never see Ecomdy names). */
   const actorName = (agentId?: ID) =>
     agentId ? changedBy(agentId).replace(' (you)', '') : ESCALATION_OWNER;
   // Why it has this urgency: changed by a person, or the rule the chatbot matched. A partner's rule text stays on the
@@ -484,8 +484,8 @@ function RequestDetail({ id }: { id: ID }) {
     : partnerCustomer
       ? "Set by the partner's urgency rules"
       : urg.rule.text;
-  // Settings â†’ Escalation rules: "Admins only" hides Escalate from Agents.
-  // Only partner teams escalate (Ecomdy staff ARE Ecomdy). Settings â†’ "Admins only" hides it from Agents.
+  // Settings → Escalation rules: "Admins only" hides Escalate from Agents.
+  // Only partner teams escalate (Ecomdy staff ARE Ecomdy). Settings → "Admins only" hides it from Agents.
   const canEscalate =
     me.side === 'partner' &&
     mine &&
@@ -580,7 +580,7 @@ function RequestDetail({ id }: { id: ID }) {
       )}
       {isEscalated && !solved && c.escalation!.note !== AUTO_LATE_NOTE && (
         <Banner title="Escalated to Ecomdy">
-          Ecomdy now replies in the customer's chat. Your note: â€œ{c.escalation!.note}â€
+          Ecomdy now replies in the customer's chat. Your note: “{c.escalation!.note}”
         </Banner>
       )}
       {escalatedView && c.escalation && (
@@ -591,15 +591,15 @@ function RequestDetail({ id }: { id: ID }) {
           <p className={s.whyMeta}>
             <WhyPill c={c} />
             <span>
-              {partnerName} Â·{' '}
+              {partnerName} ·{' '}
               {whyEscalated(c) === 'auto'
                 ? 'Escalated automatically'
                 : `Escalated by ${agents.find((a) => a.id === c.escalation!.agentId)?.firstName ?? 'the partner team'}`}
-              {' Â· '}
+              {' · '}
               <time dateTime={c.escalation.at}>{shortDate(c.escalation.at)}</time>
             </span>
           </p>
-          {whyEscalated(c) === 'partner' && <p className={s.whyNote}>â€œ{c.escalation.note}â€</p>}
+          {whyEscalated(c) === 'partner' && <p className={s.whyNote}>“{c.escalation.note}”</p>}
           <p className={s.whyTried}>
             <strong>What the partner tried:</strong> {partnerTried(c, notes, agents)}
           </p>
@@ -658,7 +658,7 @@ function RequestDetail({ id }: { id: ID }) {
             ) : (
               <p>
                 <strong>{requestTitle(c)}</strong>
-                {firstCustomerMessage(c) && <> Â· â€œ{firstCustomerMessage(c)}â€</>}
+                {firstCustomerMessage(c) && <> · “{firstCustomerMessage(c)}”</>}
               </p>
             )}
           </section>
@@ -714,7 +714,7 @@ function RequestDetail({ id }: { id: ID }) {
                             {re.fromAgentId && ` from ${actorName(re.fromAgentId)}`} to{' '}
                             {actorName(item.event.agentId)}
                             {agents.find((a) => a.id === re.byAgentId)?.team === me.side &&
-                              `: â€œ${re.reason}â€`}
+                              `: “${re.reason}”`}
                             , <time dateTime={item.at}>{dueDateText(item.at)}</time>
                           </span>
                         </p>
@@ -725,7 +725,7 @@ function RequestDetail({ id }: { id: ID }) {
                       <p key={`e-${i}`} className={s.event}>
                         <span>
                           <span className="sr-only">Update: </span>
-                          {text} Â· <time dateTime={item.at}>{when}</time>
+                          {text} · <time dateTime={item.at}>{when}</time>
                         </span>
                       </p>
                     );
@@ -748,13 +748,13 @@ function RequestDetail({ id }: { id: ID }) {
                   const author = agents.find((a) => a.id === item.note.agentId);
                   const partnerNote = escalatedView && author?.team === 'partner';
                   const label: ReactNode = !escalatedView ? (
-                    'Internal note Â· only staff see this'
+                    'Internal note · only staff see this'
                   ) : partnerNote ? (
                     <>
-                      <span aria-hidden="true">ðŸ”’ </span>Partner note Â· {partnerName}
+                      <span aria-hidden="true">ðŸ”’ </span>Partner note · {partnerName}
                     </>
                   ) : (
-                    "Ecomdy note Â· the partner doesn't see this"
+                    "Ecomdy note · the partner doesn't see this"
                   );
                   return (
                     <article
@@ -768,7 +768,7 @@ function RequestDetail({ id }: { id: ID }) {
                         {escalatedView
                           ? staffLabelForEcomdy(me, item.note.agentId, agents, partners)
                           : staffName(me, item.note.agentId, team)}
-                        {' Â· '}
+                        {' · '}
                         <time dateTime={item.note.createdAt}>{shortDate(item.note.createdAt)}</time>
                       </p>
                     </article>
@@ -829,7 +829,7 @@ function RequestDetail({ id }: { id: ID }) {
                 : row.dueAt
                   ? { text: dueDateText(row.dueAt), full: `Decide by ${fullDateText(row.dueAt)}` }
                   : {
-                      text: status === 'waiting' ? 'Paused' : 'â€”',
+                      text: status === 'waiting' ? 'Paused' : '—',
                       full:
                         status === 'waiting'
                           ? "Paused while waiting for the customer's answer"
@@ -883,7 +883,7 @@ function RequestDetail({ id }: { id: ID }) {
                       }
                     >
                       {email === 'verified' ? (
-                        'Email âœ“ verified'
+                        'Email ✓ verified'
                       ) : email === 'none' ? (
                         'No email'
                       ) : (
@@ -906,7 +906,7 @@ function RequestDetail({ id }: { id: ID }) {
                 </div>
                 <div>
                   <dt>Account ID</dt>
-                  <dd>{c.customer.accountId ?? 'â€”'}</dd>
+                  <dd>{c.customer.accountId ?? '—'}</dd>
                 </div>
               </dl>
 
@@ -1121,7 +1121,7 @@ function UnblockModal({
     >
       <p>The customer can use their account again. This goes to {to}:</p>
       <p className={s.quote}>
-        â€œYour account is unblocked.â€
+        “Your account is unblocked.”
         {note.trim() && (
           <>
             <br />
@@ -1146,7 +1146,7 @@ function UnblockModal({
         aria-describedby={`${id}-hint`}
       />
       <p id={`${id}-hint`} className={s.modalHint}>
-        If you write one, it's sent after â€œYour account is unblocked.â€
+        If you write one, it's sent after “Your account is unblocked.”
       </p>
       {error && (
         <p className={s.modalError} role="alert">
@@ -1343,7 +1343,7 @@ function AskInfoModal({
 
 /**
  * The chat card is a scrollable panel. Its message area gets a fixed height so that, with the page at the top, the
- * composer under it ends 32px above the bottom of the screen. Never under MIN_CHAT_PX (about 4â€“5 messages): a
+ * composer under it ends 32px above the bottom of the screen. Never under MIN_CHAT_PX (about 4–5 messages): a
  * readable chat matters more than fitting on one screen, so the page then scrolls a little. On an appeal (tall
  * Appeal card above) the chat card + composer then fill the screen once scrolled down to them.
  * The height doesn't depend on the messages, so adding a note, sending a reply or switching Reply / Internal note
@@ -1402,7 +1402,7 @@ function useChatPanel(
 function BackLink({ to, label = 'Inbox' }: { to: string; label?: string }) {
   return (
     <Link to={to} className={s.back}>
-      â† {label}
+      ← {label}
     </Link>
   );
 }
@@ -1425,7 +1425,7 @@ function SentBackBanner({ note }: { note: string }) {
     <section className={`${s.banner} ${s.bannerLine}`} role="note">
       <strong>Sent back to your team:</strong>
       <span ref={textRef} className={open ? s.bannerFull : s.bannerCut}>
-        â€œ{note}â€
+        “{note}”
       </span>
       {(cut || open) && (
         <button
@@ -1567,7 +1567,7 @@ function Bubble({
       <div className={s.body}>
         <p className={s.sender}>
           <span className="sr-only">{srKind[message.from]}. </span>
-          {sender} Â· <time dateTime={message.sentAt}>{when}</time>
+          {sender} · <time dateTime={message.sentAt}>{when}</time>
         </p>
         <div className={s.bubble}>
           {message.text}
@@ -1597,7 +1597,7 @@ function Bubble({
   );
 }
 
-/** "Hoa (you)" â†’ "H", "Hoa Â· Brightway Ads" â†’ "H". */
+/** "Hoa (you)" → "H", "Hoa · Brightway Ads" → "H". */
 const initials = (label: string) => label.trim().charAt(0).toUpperCase();
 
 function BotIcon() {

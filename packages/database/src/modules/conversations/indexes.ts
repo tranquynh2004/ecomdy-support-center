@@ -41,3 +41,16 @@ export const conversationIndexes: readonly IndexSpec[] = [
     options: { name: 'conversation_sent_at' },
   },
 ];
+
+export const conversationWriteIndexes: readonly IndexSpec[] = [
+  {
+    collection: CONVERSATIONS,
+    keys: { partnerId: 1, handledBy: 1, urgency: 1, updatedAt: -1, _id: -1 },
+    options: { name: 'scope_urgency_updated' },
+  },
+  {
+    collection: MESSAGES,
+    keys: { conversationId: 1, visibility: 1, sentAt: 1, _id: 1 },
+    options: { name: 'conversation_visibility_sent_at' },
+  },
+];

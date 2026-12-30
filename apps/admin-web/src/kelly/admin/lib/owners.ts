@@ -18,6 +18,7 @@ import type { AdminViewer, Agent, Conversation, ID } from '@/kelly/shared/types'
 import { requestInfo, teamLeaders, type AssignedBy, type Reassign } from './requestInfo';
 import { isActiveMember } from './settings';
 import { isAway } from './presence';
+import { getSession } from './session';
 import { urgencyOf, urgencyRank } from './urgencyRules';
 
 export interface Owner {
@@ -89,7 +90,11 @@ function pick(side: Side, except?: ID): ID {
 
 /** Give every request without a fitting owner one, urgent first, then oldest first. Also updates the busy counts. */
 export function syncOwners(conversations: Conversation[]) {
-  for (const c of conversations) known.set(c.id, c);
+  for (const c of conversations) {
+    known.set(c.id, c);
+    if (!live.has(c.id) && c.assigneeId)
+      live.set(c.id, { agentId: c.assigneeId, assignedBy: 'auto' });
+  }
   const todo = conversations
     .filter((c) => {
       const o = live.get(c.id);
@@ -108,6 +113,13 @@ export function ownerOf(c: Conversation): Owner {
   const o = live.get(c.id);
   known.set(c.id, c);
   if (o && fits(o, c)) return o;
+  if (c.assigneeId) {
+    const serverOwner: Owner = { agentId: c.assigneeId, assignedBy: 'auto' };
+    if (fits(serverOwner, c)) {
+      live.set(c.id, serverOwner);
+      return serverOwner;
+    }
+  }
   syncOwners([c]);
   return live.get(c.id)!;
 }
@@ -127,7 +139,10 @@ export function autoAssign(c: Conversation, except?: ID): Owner {
 
 /** The side's team leader. */
 export const leaderOf = (side: Side): ID | null => teamLeaders[side] ?? null;
-export const isTeamLeader = (v: AdminViewer) => leaderOf(sideOfViewer(v)) === v.agentId;
+export const isTeamLeader = (v: AdminViewer) =>
+  v.side === 'ecomdy'
+    ? getSession()?.agentId === v.agentId && getSession()?.role === 'admin'
+    : leaderOf(sideOfViewer(v)) === v.agentId;
 
 /** Has the side handling it started on it (a reply in the chat from one of its staff)? Open vs In progress. */
 export function hasStarted(c: Conversation): boolean {

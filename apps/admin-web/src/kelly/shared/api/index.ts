@@ -457,7 +457,7 @@ export const api = {
   getConversationForAdmin: (viewer: AdminViewer, id: ID) =>
     respond<Conversation>(() => visible(viewer, id)),
 
-  assign: (viewer: AdminViewer, conversationId: ID, agentId: ID | null) =>
+  assign: (viewer: AdminViewer, conversationId: ID, agentId: ID | null, _reason?: string) =>
     respond<Conversation>(() => {
       const c = actable(viewer, conversationId);
       if (agentId) {
@@ -471,6 +471,18 @@ export const api = {
       return c;
     }),
 
+  changeUrgency: (
+    viewer: AdminViewer,
+    conversationId: ID,
+    urgency: 'urgent' | 'normal' | 'low',
+  ) =>
+    respond<Conversation>(() => {
+      const c = actable(viewer, conversationId);
+      c.urgency = urgency;
+      c.updatedAt = now();
+      return c;
+    }),
+
   /** "Reply" / "Reply & solve". The reply appears in the customer's same chat. */
   sendTeamReply: (viewer: AdminViewer, conversationId: ID, text: string, solve = false) =>
     respond<Conversation>(() => {
@@ -478,6 +490,25 @@ export const api = {
       addMessage(c, { from: 'team', agentId: viewer.agentId, text });
       c.status = solve ? 'solved' : 'team_replied';
       emit(c);
+      return c;
+    }),
+
+  resolveConversation: (viewer: AdminViewer, conversationId: ID) =>
+    respond<Conversation>(() => {
+      const c = actable(viewer, conversationId);
+      if (!c.messages.some((message) => message.from === 'team'))
+        throw new NotAllowedError('Reply to the customer before resolving.');
+      c.status = 'solved';
+      c.updatedAt = now();
+      return c;
+    }),
+
+  undoResolveConversation: (viewer: AdminViewer, conversationId: ID) =>
+    respond<Conversation>(() => {
+      const c = actable(viewer, conversationId);
+      if (c.status !== 'solved') throw new NotAllowedError('This request is not resolved.');
+      c.status = 'team_replied';
+      c.updatedAt = now();
       return c;
     }),
 

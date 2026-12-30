@@ -275,7 +275,7 @@ export function SplitView({
   whyText?: (row: SplitRow) => string;
   /** Inbox only: something before each title in the list (the chatbot knowledge dot). */
   titleDot?: (row: SplitRow) => ReactNode;
-  /** Something after the #id Â· product line (the urgency pill). */
+  /** Something after the #id · product line (the urgency pill). */
   metaAfter?: (row: SplitRow) => ReactNode;
 }) {
   const navigate = useNavigate();
@@ -458,14 +458,14 @@ export function SplitView({
                     {metaAfter ? (
                       <span className={s.metaLine}>
                         <span className={s.meta} data-cut>
-                          #{r.id} Â· {r.productName}
+                          #{r.id} · {r.productName}
                         </span>
                         {/* The urgency keeps its own colour, also on the selected (light) row. */}
                         <span className={s.metaAfter}>{metaAfter(r)}</span>
                       </span>
                     ) : (
                       <span className={s.meta} data-cut>
-                        #{r.id} Â· {r.productName}
+                        #{r.id} · {r.productName}
                       </span>
                     )}
                   </span>
@@ -643,7 +643,7 @@ function Preview({
         ) : (
           <p>
             <strong>{requestTitle(c)}</strong>
-            {first && <> Â· â€œ{first}â€</>}
+            {first && <> · “{first}”</>}
           </p>
         )}
       </div>

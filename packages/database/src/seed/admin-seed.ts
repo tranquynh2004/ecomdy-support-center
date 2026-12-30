@@ -60,6 +60,11 @@ function stableObjectId(namespace: string, value: string): ObjectId {
   return new ObjectId(hex);
 }
 
+function ecomdyAssigneeId(agentId: string): ObjectId {
+  const email = agentId === 'a-linh' ? 'admin@ecomdy.local' : 'agent@ecomdy.local';
+  return stableObjectId('staff-user', email);
+}
+
 function sourceDate(value: string): Date {
   return new Date(value);
 }
@@ -67,6 +72,24 @@ function sourceDate(value: string): Date {
 function partnerIdFor(scope: SourceScope): ObjectId | null {
   return scope.side === 'partner' ? stableObjectId('partner', scope.partnerId) : null;
 }
+
+const productNames: Record<string, string> = {
+  'p-wl': 'White Label',
+  'p-tta': 'Ads account',
+  'p-topup': 'Top-up',
+  'p-ads': 'Ads account',
+  'p-billing': 'Billing',
+  'p-ads-manager': 'Ads Manager',
+  'p-media': 'Ecomdy Media',
+  'p-ecomdy-billing': 'Billing',
+  'p-nova-billing': 'Billing',
+  'p-nova-topup': 'Top-up',
+  'p-nova-ads': 'Ads account',
+};
+const partnerNames: Record<string, string> = {
+  'pt-bright': 'Brightway Ads',
+  'pt-nova': 'Nova Growth',
+};
 
 async function insertMissing<T extends Document & { seedKey: string }>(
   collection: Collection<T>,
@@ -103,8 +126,22 @@ export async function seedAdmin(db: Db): Promise<{
       productIds: source.customer.productIds.map((id) => stableObjectId('product', id)),
     },
     productId: source.productId ? stableObjectId('product', source.productId) : null,
+    productName: source.productId ? productNames[source.productId] ?? null : null,
     partnerId: source.partnerId ? stableObjectId('partner', source.partnerId) : null,
+    partnerName: source.partnerId ? partnerNames[source.partnerId] ?? null : null,
     handledBy: handledByValues[source.handledBy],
+    urgency:
+      source.issueType === 'payment' || source.issueType === 'account_blocked'
+        ? 'URGENT'
+        : source.issueType === 'general' || source.issueType === 'pre_sales'
+          ? 'LOW'
+          : 'NORMAL',
+    replyTimeHours:
+      source.issueType === 'payment' || source.issueType === 'account_blocked'
+        ? 1
+        : source.issueType === 'general' || source.issueType === 'pre_sales'
+          ? 24
+          : 4,
     escalation: source.escalation
       ? {
           state: source.escalation.state === 'escalated' ? 'ESCALATED' : 'SENT_BACK',
@@ -116,7 +153,13 @@ export async function seedAdmin(db: Db): Promise<{
     entry: entries[source.entry],
     issueType: source.issueType === null ? null : issueTypes[source.issueType],
     status: statuses[source.status],
-    assigneeId: source.assigneeId ? stableObjectId('agent', source.assigneeId) : null,
+    assigneeId: source.assigneeId
+      ? source.handledBy === 'ecomdy'
+        ? ecomdyAssigneeId(source.assigneeId)
+        : stableObjectId('agent', source.assigneeId)
+      : source.handledBy === 'ecomdy'
+        ? ecomdyAssigneeId('a-minh')
+        : null,
     appealId: source.appealId ? stableObjectId('appeal', source.appealId) : null,
     createdAt: sourceDate(source.createdAt),
     updatedAt: sourceDate(source.updatedAt),
@@ -127,6 +170,7 @@ export async function seedAdmin(db: Db): Promise<{
       seedKey: `kelly:${source.id}`,
       conversationId: stableObjectId('conversation', source.conversationId),
       from: messageFromValues[source.from],
+      visibility: 'PUBLIC',
       text: source.text,
       sentAt: sourceDate(source.sentAt),
       ...(source.agentId ? { agentId: stableObjectId('agent', source.agentId) } : {}),

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   conversationEntrySchema,
   conversationStatusSchema,
+  conversationUrgencySchema,
   handledBySchema,
   issueTypeSchema,
 } from '@ecomdy/contracts';
@@ -24,8 +25,12 @@ export const conversationDocSchema = z.object({
     accountId: z.string().optional(),
   }),
   productId: objectIdSchema.nullable(),
+  productName: z.string().nullable().optional(),
   partnerId: objectIdSchema.nullable(),
+  partnerName: z.string().nullable().optional(),
   handledBy: handledBySchema,
+  urgency: conversationUrgencySchema.optional(),
+  replyTimeHours: z.number().int().positive().optional(),
   escalation: z
     .object({
       state: z.enum(['ESCALATED', 'SENT_BACK']),
@@ -37,6 +42,7 @@ export const conversationDocSchema = z.object({
   entry: conversationEntrySchema,
   issueType: issueTypeSchema.nullable(),
   status: conversationStatusSchema,
+  resolvedFromStatus: conversationStatusSchema.optional(),
   assigneeId: objectIdSchema.nullable(),
   appealId: objectIdSchema.nullable(),
   createdAt: z.date(),
@@ -53,5 +59,8 @@ export const messageDocSchema = z.object({
   sentAt: z.date(),
   agentId: objectIdSchema.optional(),
   articleIds: z.array(z.string()).optional(),
+  visibility: z.enum(['PUBLIC', 'INTERNAL']).optional(),
+  authorSide: z.enum(['ECOMDY', 'PARTNER']).optional(),
+  authorPartnerId: objectIdSchema.nullable().optional(),
 });
 export type MessageDoc = z.infer<typeof messageDocSchema>;

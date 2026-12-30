@@ -26,6 +26,9 @@ export const conversationStatusSchema = z.enum([
 ]);
 export type ConversationStatus = z.infer<typeof conversationStatusSchema>;
 
+export const conversationUrgencySchema = z.enum(['LOW', 'NORMAL', 'URGENT']);
+export type ConversationUrgency = z.infer<typeof conversationUrgencySchema>;
+
 export const handledBySchema = z.enum(['PARTNER', 'ECOMDY']);
 export type HandledBy = z.infer<typeof handledBySchema>;
 

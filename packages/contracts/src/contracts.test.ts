@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { loginChallengeStatusSchema, paginationQuerySchema } from './index';
+import {
+  loginChallengeStatusSchema,
+  paginationQuerySchema,
+  staffConversationQuerySchema,
+} from './index';
 
 describe('contracts', () => {
   it('caps pagination limit at 100', () => {
@@ -14,5 +18,15 @@ describe('contracts', () => {
       'EXPIRED',
       'CONSUMED',
     ]);
+  });
+  it('parses repeated status filters and false boolean filters without coercing false to true', () => {
+    const parsed = staffConversationQuerySchema.parse({
+      status: ['WAITING_FOR_TEAM', 'TEAM_REPLIED'],
+      escalated: 'false',
+      unassigned: 'true',
+    });
+    expect(parsed.status).toEqual(['WAITING_FOR_TEAM', 'TEAM_REPLIED']);
+    expect(parsed.escalated).toBe(false);
+    expect(parsed.unassigned).toBe(true);
   });
 });

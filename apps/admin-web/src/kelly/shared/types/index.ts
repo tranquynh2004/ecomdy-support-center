@@ -133,13 +133,17 @@ export interface Conversation {
   summary?: string;
   customer: Customer;
   productId: ID | null; // null when started on the website without a product
+  productName?: string | null;
   /** The white-label partner this customer belongs to. null = Ecomdy's own customer. */
   partnerId: ID | null;
+  partnerName?: string | null;
   handledBy: HandledBy;
   escalation: Escalation | null;
   entry: Entry;
   issueType: IssueType | null;
   status: ConversationStatus;
+  urgency?: 'urgent' | 'normal' | 'low';
+  replyTimeHours?: number;
   /** Who on the team owns it (admin view). null = unassigned. */
   assigneeId: ID | null;
   /** Set when this conversation is an account appeal. */

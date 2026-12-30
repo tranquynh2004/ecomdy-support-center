@@ -30,7 +30,7 @@ import type {
   Message,
 } from '@/kelly/shared/types';
 import { AUTO_ESCALATION_NOTE } from './notes';
-import { activityFrom, addActivity, autoEscalatedActivity, type ActivityType } from './activity';
+import { activityFrom, addActivity, type ActivityType } from './activity';
 import { logEvent } from './chatEvents';
 import { me } from './me';
 import {
@@ -43,13 +43,11 @@ import {
   sideOfViewer,
   syncOwners,
 } from './owners';
-import { teamLeaders } from './requestInfo';
 import { awayMessage, isAway } from './presence';
-import { getRules, isRemoved, markRemoved } from './settings';
-import { businessHoursBetween } from './time';
-import { ruleReplyDue } from './urgencyRules';
+import { isRemoved, markRemoved } from './settings';
 import { isQuestion, markQuestion } from './questions';
 import { changed } from './version';
+import { showToast } from '../components/Toasts';
 
 export { changed, subscribe, useRequestsVersion } from './version';
 
@@ -207,106 +205,28 @@ function solvedNow<T extends { id: ID }>(c: T): T {
 /** The appeals behind these requests, by id (one api call each, in parallel). The Inbox needs them to know which appeals are decided. */
 export async function appealsFor(conversations: Conversation[]): Promise<Map<ID, Appeal>> {
   const ids = [...new Set(conversations.flatMap((c) => (c.appealId ? [c.appealId] : [])))];
-  const appeals = await Promise.all(ids.map((id) => api.getAppeal(id)));
-  return new Map(appeals.map((a) => [a.id, a]));
+  const appeals = await Promise.all(ids.map((id) => api.getAppeal(id).catch(() => null)));
+  return new Map(appeals.filter((a): a is Appeal => a !== null).map((a) => [a.id, a]));
 }
 
 // ---------- Auto-escalation ----------
 
 export const AUTO_LATE_NOTE = AUTO_ESCALATION_NOTE;
 /** More than Settings' number of working hours past its urgency rule's reply time → escalated to Ecomdy automatically (if it's on). */
-function tooLate(c: Conversation, now: Date): boolean {
-  const due = ruleReplyDue(c, now);
-  return Boolean(
-    due.dueAt &&
-    due.overdue &&
-    businessHoursBetween(new Date(due.dueAt), now) > getRules().autoEscalateHours,
-  );
-}
-
-let autoRun: Promise<void> | null = null;
-let lastAutoRun = 0;
-
-/**
- * Escalates every partner's requests that are more than N working hours late, if Settings has it on.
- * Not appeals (the team that placed the block decides those), and never twice: a request Ecomdy sent back
- * stays with the partner. Runs for all partners, whoever is signed in (Ecomdy staff included), because in the
- * real product it's a server job. Screens await it before loading, so they never show a request that should
- * already be with Ecomdy. At most once a minute; a failure here never blocks a screen.
- *
- * The prototype has one set of Settings rules, so every partner uses them. The escalation is made as the
- * partner's first admin (the api needs a person); screens never show that name for auto ones.
- */
+/** Refresh current-team assignments from the API; automatic SLA escalation belongs to the server worker. */
 export async function runAutoEscalation(): Promise<void> {
-  await escalateLate();
-  await syncAllOwners();
-}
-
-/**
- * Auto-assign for every side (a server job in the real product, like auto-escalation): reads each side's requests
- * as its team leader, so the "least busy" counts are complete, and gives an owner to any request without one.
- * Never blocks a screen: ownerOf() still auto-assigns on the spot if this hasn't run.
- */
-async function syncAllOwners(): Promise<void> {
-  try {
-    const [partners, agents] = await Promise.all([api.listPartners(), api.listAgents()]);
-    setStaff(agents);
-    const viewers: AdminViewer[] = [
-      { side: 'ecomdy', agentId: teamLeaders.ecomdy },
-      ...partners.map((p): AdminViewer => ({
-        side: 'partner',
-        partnerId: p.id,
-        agentId: teamLeaders[p.id] ?? agents.find((a) => a.partnerId === p.id)?.id ?? '',
-      })),
-    ];
-    const lists = await Promise.all(viewers.map((v) => api.listConversations(v)));
-    const all = new Map(lists.flat().map((c) => [c.id, withLocal(c)]));
-    syncOwners([...all.values()]);
-  } catch {
-    /* the owners from lib/requestInfo still show */
-  }
-}
-
-function escalateLate(): Promise<void> {
-  if (autoRun) return autoRun;
-  if (!getRules().autoEscalate || Date.now() - lastAutoRun < 60_000) return Promise.resolve();
-  autoRun = (async () => {
-    const [partners, agents] = await Promise.all([api.listPartners(), api.listAgents()]);
-    const now = new Date();
-    let moved = 0;
-    for (const partner of partners) {
-      const actor =
-        agents.find((a) => a.partnerId === partner.id && a.role === 'admin') ??
-        agents.find((a) => a.partnerId === partner.id);
-      if (!actor) continue;
-      const asPartner: AdminViewer = { side: 'partner', partnerId: partner.id, agentId: actor.id };
-      const all = await api.listConversations(asPartner);
-      const late = all
-        .map(withLocal)
-        .filter(
-          (c) => c.handledBy === 'partner' && !c.appealId && !c.escalation && tooLate(c, now),
-        );
-      for (const c of late) {
-        const moved = await api.escalateToEcomdy(asPartner, c.id, AUTO_LATE_NOTE);
-        addActivity(autoEscalatedActivity(moved));
-      }
-      moved += late.length;
-    }
-    lastAutoRun = Date.now();
-    if (moved > 0) changed();
-  })()
-    .catch(() => {})
-    .finally(() => {
-      autoRun = null;
-    });
-  return autoRun;
+  const [agents, conversations] = await Promise.all([
+    api.listAgents(),
+    api.listConversations(me),
+  ]);
+  setStaff(agents);
+  syncOwners(conversations.map(withLocal));
 }
 
 // ---------- Settings (A6) ----------
 
 /** After Settings are saved: re-check auto-escalation now (new limit) and let every screen re-read (new reply times). */
 export function settingsSaved() {
-  lastAutoRun = 0;
   changed();
 }
 
@@ -357,6 +277,7 @@ export const requests = {
       throw new NotAllowedError(awayMessage(who.firstName));
     const at = new Date().toISOString();
     const before = ownerOf(c);
+    await api.assign(me, c.id, agentId, reason.trim());
     setOwner(c.id, {
       agentId,
       assignedBy: 'team leader',
@@ -377,10 +298,20 @@ export const requests = {
     changed();
     return {
       undo: () => {
-        setOwner(c.id, before);
-        unlog();
-        untrack();
-        changed();
+        void api
+          .assign(me, c.id, before.agentId, 'Undo assignment')
+          .then(() => {
+            setOwner(c.id, before);
+            unlog();
+            untrack();
+            changed();
+          })
+          .catch((error: unknown) => {
+            showToast({
+              kind: 'error',
+              content: error instanceof Error ? error.message : 'Assignment could not be restored.',
+            });
+          });
       },
     };
   },
@@ -460,16 +391,27 @@ export const requests = {
   async solve(request: Conversation): Promise<Undoable> {
     const c = await settle(request);
     if (!hasRealReply(c)) throw new NotAllowedError('Reply to the customer first.');
-    local.set(c.id, { status: 'solved', at: c.updatedAt });
+    const solved = await api.resolveConversation(me, c.id);
+    statusFromApi(solved);
     const unlog = logEvent(c.id, { kind: 'solved', at: new Date().toISOString() });
     const untrack = track('solved', c);
     changed();
     return {
       undo: () => {
-        local.delete(c.id);
-        unlog();
-        untrack();
-        changed();
+        void api
+          .undoResolveConversation(me, c.id)
+          .then(statusFromApi)
+          .then(() => {
+            unlog();
+            untrack();
+            changed();
+          })
+          .catch((error: unknown) => {
+            showToast({
+              kind: 'error',
+              content: error instanceof Error ? error.message : 'Resolution could not be undone.',
+            });
+          });
       },
     };
   },

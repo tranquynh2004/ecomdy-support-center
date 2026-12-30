@@ -35,12 +35,14 @@ export function setAuthenticatedSession(identity: StaffIdentity): Session {
     throw new Error('Kelly admin UI requires an Ecomdy staff identity.');
   }
 
-  const agentId = identity.role === 'ADMIN' ? 'a-linh' : 'a-minh';
+  const agentId = identity.id;
   const next: Session = {
     side: 'ecomdy',
     agentId,
     firstName:
-      identity.email.toLowerCase() === 'admin@ecomdy.local' ? 'Linh' : identity.displayName,
+      identity.email.toLowerCase() === 'admin@ecomdy.local'
+        ? 'Linh'
+        : (identity.displayName.split(' ')[0] ?? identity.displayName),
     role: identity.role === 'ADMIN' ? 'admin' : 'agent',
     email: identity.email,
   };

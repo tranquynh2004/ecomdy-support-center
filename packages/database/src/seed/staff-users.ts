@@ -6,12 +6,12 @@ import { STAFF_USERS, type StaffUserDoc } from '../modules/identity/documents';
 const localStaffUsers = [
   {
     email: 'admin@ecomdy.local',
-    displayName: 'Ecomdy Admin',
+    displayName: 'Linh',
     role: 'ADMIN',
   },
   {
     email: 'agent@ecomdy.local',
-    displayName: 'Ecomdy Agent',
+    displayName: 'Minh',
     role: 'AGENT',
   },
 ] as const;

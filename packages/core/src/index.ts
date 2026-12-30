@@ -14,7 +14,7 @@ import {
   createSavedRepliesService,
   createMongoSavedReplyRepository,
 } from './modules/saved-replies';
-import { can, createIdentityAuthService } from './modules/identity';
+import { can, createIdentityAuthService, createStaffDirectoryService } from './modules/identity';
 
 export * from './shared/scope';
 export * from './shared/errors';
@@ -46,9 +46,15 @@ export function createCore(deps: CoreDeps) {
   const audit = createAuditService(deps);
   return {
     deps,
-    identity: { can, auth: createIdentityAuthService({ ...deps, audit }) },
+    identity: {
+      can,
+      auth: createIdentityAuthService({ ...deps, audit }),
+      team: createStaffDirectoryService(deps.db),
+    },
     helpCenter: createHelpCenterService(createMongoHelpCenterRepository(deps.db)),
-    conversations: createConversationsService(createMongoConversationRepository(deps.db)),
+    conversations: createConversationsService(
+      createMongoConversationRepository({ ...deps, audit, outbox }),
+    ),
     botAnswers: createBotAnswersService(createMongoBotAnswerRepository(deps.db)),
     savedReplies: createSavedRepliesService(createMongoSavedReplyRepository(deps.db)),
     audit,

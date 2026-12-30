@@ -376,8 +376,13 @@ export function ruleFor(c: Conversation): UrgencyRule {
 export function urgencyOf(c: Conversation): RequestUrgency {
   const rule = ruleFor(c);
   const change = changes.get(c.id) ?? null;
-  const urgency = change ? change.to : rule.urgency;
-  return { urgency, replyHours: hoursFor(scopeOfRequest(c), urgency), rule, change };
+  const urgency = change?.to ?? c.urgency ?? rule.urgency;
+  return {
+    urgency,
+    replyHours: c.replyTimeHours ?? hoursFor(scopeOfRequest(c), urgency),
+    rule,
+    change,
+  };
 }
 
 /**
@@ -397,10 +402,16 @@ export function ruleReplyDue(c: Conversation, now: Date = new Date()): ReplyDue 
 export function changeUrgency(c: Conversation, to: Urgency, byAgentId: ID): () => void {
   const rule = ruleFor(c);
   const before = changes.get(c.id);
-  const from = before?.to ?? rule.urgency; // the urgency it had just now, like the history line
+  const beforeUrgency = c.urgency;
+  const beforeReplyTimeHours = c.replyTimeHours;
+  const from = before?.to ?? c.urgency ?? rule.urgency; // the urgency it had just now, like the history line
   changes.set(c.id, { from, to, byAgentId, at: new Date().toISOString() });
+  c.urgency = to;
+  c.replyTimeHours = to === 'urgent' ? 1 : to === 'low' ? 24 : 4;
   changed();
   return () => {
+    c.urgency = beforeUrgency;
+    c.replyTimeHours = beforeReplyTimeHours;
     if (before) changes.set(c.id, before);
     else changes.delete(c.id);
     changed();

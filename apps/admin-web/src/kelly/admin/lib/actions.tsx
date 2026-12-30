@@ -14,7 +14,7 @@
  * No "are you sure?" for these: each shows a toast with Undo for 5 seconds.
  */
 import type { Conversation, ID } from '@/kelly/shared/types';
-import { canAct } from './adminApi';
+import { api, canAct } from './adminApi';
 import { closeToast, showToast } from '../components/Toasts';
 import { logEvent } from './chatEvents';
 import { me } from './me';
@@ -198,6 +198,7 @@ export async function assignRequests(
 export function setUrgency(cs: Conversation[], to: Urgency): void {
   // Each change is a line in the request's chat timeline (admins only). Undo takes the line out again.
   const undo = cs.map((c) => {
+    const before = urgencyOf(c).urgency;
     const unlog = logEvent(c.id, {
       kind: 'urgency',
       at: new Date().toISOString(),
@@ -206,10 +207,19 @@ export function setUrgency(cs: Conversation[], to: Urgency): void {
       to,
     });
     const back = changeUrgency(c, to, me.agentId);
+    const save = api.changeUrgency(me, c.id, to);
+    void save.catch((error: unknown) => {
+      back();
+      unlog();
+      showError(error);
+    });
     return {
       undo: () => {
         unlog();
         back();
+        void save
+          .then(() => api.changeUrgency(me, c.id, before))
+          .catch(showError);
       },
     };
   });
