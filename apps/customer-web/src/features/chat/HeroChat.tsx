@@ -52,6 +52,8 @@ export function HeroChat({ intro, below }: { intro: IntroPhase; below?: ReactNod
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const chatWasAtBottom = useRef(true);
+  const appealFormId = useRef<number | null>(null);
 
   // Register as "the chat" on this page, and tell the layout when it's on screen (the chat button hides then).
   const { setInline, setInlineVisible } = chat;
@@ -93,16 +95,23 @@ export function HeroChat({ intro, below }: { intro: IntroPhase; below?: ReactNod
   // Newest message in view (inside the chat only: the page itself never jumps).
   useLayoutEffect(() => {
     const el = scroller.current;
-    // The appeal form is tall: start at its top, not its Send button.
-    const form = step === 'appealForm' && el?.querySelector<HTMLElement>('[data-appeal-form]');
-    if (el && form) {
+    const formItem = items.find((item) => item.kind === 'appealForm');
+    const form =
+      step === 'appealForm' && formItem
+        ? el?.querySelector<HTMLElement>('[data-appeal-form]')
+        : null;
+    if (el && form && formItem && appealFormId.current !== formItem.id) {
+      appealFormId.current = formItem.id;
       el.scrollTo({
         top: el.scrollTop + form.getBoundingClientRect().top - el.getBoundingClientRect().top - 16,
         behavior: 'smooth',
       });
+      chatWasAtBottom.current = false;
       return;
     }
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: items.length > 1 ? 'smooth' : 'auto' });
+    if (!formItem) appealFormId.current = null;
+    if (el && chatWasAtBottom.current)
+      el.scrollTo({ top: el.scrollHeight, behavior: items.length > 1 ? 'smooth' : 'auto' });
   }, [items, typing, step]);
 
   const focusInput = () => input.current?.focus({ preventScroll: true });
@@ -154,7 +163,7 @@ export function HeroChat({ intro, below }: { intro: IntroPhase; below?: ReactNod
         variant="hero"
         welcome={!started}
         examples={EXAMPLES}
-        status={<span className={s.statusText}>Chat coming soon</span>}
+        status={<span className={s.statusText}>Ask a question to get help.</span>}
       />
     </div>
   );
@@ -193,13 +202,13 @@ export function HeroChat({ intro, below }: { intro: IntroPhase; below?: ReactNod
     if (!wide) setSbOverlay(false);
   };
   const remove = (id: string) => {
-    if (started && id === chatId) morph(() => engine.deleteChat(id));
-    else engine.deleteChat(id);
+    const transition = started && id === chatId ? (commit: () => void) => morph(commit) : undefined;
+    void engine.deleteChat(id, transition);
   };
   const clearAll = () => {
     if (!window.confirm('Clear all chats?')) return;
-    if (started) morph(() => engine.clearHistory());
-    else engine.clearHistory();
+    const transition = started ? (commit: () => void) => morph(commit) : undefined;
+    void engine.clearHistory(transition);
   };
 
   return (
@@ -230,8 +239,7 @@ export function HeroChat({ intro, below }: { intro: IntroPhase; below?: ReactNod
             {/* Your chats and New chat live in the sidebar now; this keeps the title centred. */}
             <span className={s.topSpacer} aria-hidden="true" />
             <span className={s.topTitle}>{current?.title ?? 'New chat'}</span>
-            {/* Back to the hero. The chat stays in Your chats (a team reply still shows up there and above the
-              headline). */}
+            {/* Back to the hero. The chat stays in Your chats, with new replies shown there. */}
             <button
               type="button"
               className={s.close}
@@ -250,7 +258,14 @@ export function HeroChat({ intro, below }: { intro: IntroPhase; below?: ReactNod
         )}
 
         {started ? (
-          <div ref={scroller} className={s.thread}>
+          <div
+            ref={scroller}
+            className={s.thread}
+            onScroll={(event) => {
+              const el = event.currentTarget;
+              chatWasAtBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 24;
+            }}
+          >
             {/* Visually hidden here, but keeps one h1 on the page. */}
             <h1 id="hero-title" className="sr-only">
               {ASSISTANT_NAME} · Ecomdy Support
@@ -260,7 +275,7 @@ export function HeroChat({ intro, below }: { intro: IntroPhase; below?: ReactNod
         ) : (
           <div className={s.welcome}>
             {firstUnread ? (
-              // Reserved for unread team replies; the current chat stub never creates them.
+              // Reserved for unread replies; the current chat stub never creates them.
               <button
                 type="button"
                 className={s.notice}
@@ -333,7 +348,7 @@ function ChatSidebar({
   onClear: () => void;
 }) {
   const { engine } = useChat();
-  const { history, chatId, unread, items } = engine;
+  const { history, chatId, unread, items, historyError, historyMutating } = engine;
   const started = items.length > 0;
   const card = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -500,6 +515,7 @@ function ChatSidebar({
                             <button
                               type="button"
                               className={s.sbDelete}
+                              disabled={historyMutating}
                               onClick={() => onDelete(c.id)}
                               aria-label={`Delete chat “${c.title}”`}
                               title="Delete chat"
@@ -516,12 +532,22 @@ function ChatSidebar({
             </div>
           </div>
           <div className={s.sbFoot}>
+            {historyError && (
+              <p className={s.sbError} role="alert">
+                {historyError}
+              </p>
+            )}
             <p>
               <LockIcon size={12} />
-              <span>Kept until you reload this page.</span>
+              <span>Your chats are saved in this browser.</span>
             </p>
             {history.length > 0 && (
-              <button type="button" className={s.sbClear} onClick={onClear}>
+              <button
+                type="button"
+                className={s.sbClear}
+                disabled={historyMutating}
+                onClick={onClear}
+              >
                 Clear all
               </button>
             )}

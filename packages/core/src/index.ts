@@ -14,14 +14,26 @@ import {
   createSavedRepliesService,
   createMongoSavedReplyRepository,
 } from './modules/saved-replies';
-import { can, createIdentityAuthService } from './modules/identity';
+import {
+  createMongoTeamSettingsRepository,
+  createTeamSettingsService,
+} from './modules/team-settings';
+import { can, createIdentityAuthService, createStaffDirectoryService } from './modules/identity';
+import { createAppealsService, createMongoAppealRepository } from './modules/appeals';
+import {
+  createMongoNotificationRepository,
+  createNotificationsService,
+} from './modules/notifications';
 
 export * from './shared/scope';
 export * from './shared/errors';
 export * from './modules/identity';
 export * from './modules/conversations';
+export * from './modules/appeals';
+export * from './modules/notifications';
 export * from './modules/chatbot';
 export * from './modules/saved-replies';
+export * from './modules/team-settings';
 export * from './modules/help-center';
 export * from './shared/transaction';
 export * from './modules/outbox';
@@ -44,13 +56,58 @@ export interface CoreDeps {
 export function createCore(deps: CoreDeps) {
   const outbox = createOutboxService(deps);
   const audit = createAuditService(deps);
+  const conversations = createConversationsService(
+    createMongoConversationRepository({ ...deps, audit, outbox }),
+  );
+  const notifications = createNotificationsService(
+    createMongoNotificationRepository({ ...deps, audit }),
+    {
+      list: async (principal) => {
+        const items = [];
+        let cursor: string | undefined;
+        for (let page = 0; page < 100; page += 1) {
+          const result = await conversations.list(principal, { limit: 100, cursor });
+          items.push(...result.data);
+          if (!result.meta.hasMore) return items;
+          if (!result.meta.nextCursor)
+            throw new Error('Conversation notification source returned no next cursor.');
+          cursor = result.meta.nextCursor;
+        }
+        throw new Error('Conversation notification source exceeded the maximum page count.');
+      },
+    },
+  );
+  const appeals = createAppealsService(createMongoAppealRepository({ ...deps, audit, outbox }), {
+    getCustomer: (tokenHash, id) => conversations.getCustomer(tokenHash, id),
+    getStaff: async (principal, id) => conversations.get(principal, id),
+    attachCustomerAppeal: (tokenHash, conversationId, appealId, requestId) =>
+      conversations.attachCustomerAppeal(tokenHash, conversationId, appealId, requestId),
+    applyAppealDecision: (principal, conversationId, appealId, text, requestId) =>
+      conversations.applyAppealDecision(principal, conversationId, appealId, text, requestId),
+  });
   return {
     deps,
-    identity: { can, auth: createIdentityAuthService({ ...deps, audit }) },
-    helpCenter: createHelpCenterService(createMongoHelpCenterRepository(deps.db)),
-    conversations: createConversationsService(createMongoConversationRepository(deps.db)),
-    botAnswers: createBotAnswersService(createMongoBotAnswerRepository(deps.db)),
-    savedReplies: createSavedRepliesService(createMongoSavedReplyRepository(deps.db)),
+    identity: {
+      can,
+      auth: createIdentityAuthService({ ...deps, audit }),
+      team: createStaffDirectoryService(deps.db),
+    },
+    helpCenter: createHelpCenterService(
+      createMongoHelpCenterRepository(deps.db, { ...deps, audit, outbox }),
+    ),
+    conversations,
+    appeals,
+    notifications,
+    botAnswers: createBotAnswersService(
+      createMongoBotAnswerRepository({ ...deps, audit, outbox }),
+      deps.now,
+    ),
+    savedReplies: createSavedRepliesService(
+      createMongoSavedReplyRepository({ ...deps, audit, outbox }),
+    ),
+    teamSettings: createTeamSettingsService(
+      createMongoTeamSettingsRepository({ ...deps, audit, outbox }),
+    ),
     audit,
     outbox,
     webhooks: createWebhookService({ ...deps, outbox }),

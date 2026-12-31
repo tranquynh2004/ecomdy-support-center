@@ -49,7 +49,6 @@ import {
   notUsedThisWeek,
   productLabel,
   shortDate,
-  withExtraAnswers,
   withSampleAnswer,
   withSampleQuestion,
   type AnswerInput,
@@ -65,6 +64,7 @@ import {
   listRules,
   matchedThisWeek,
   previewMatch,
+  replaceRules,
   scopeOfViewer,
   urgencyLabel,
   urgencyRules,
@@ -129,14 +129,17 @@ const errorText = (e: unknown) =>
 
 async function load(): Promise<State> {
   try {
-    const [answers, replies, mostAsked, products, partners, conversations] = await Promise.all([
-      api.listBotAnswers(me),
-      api.listSavedReplies(me),
-      api.listMostAsked(me),
-      api.listProducts(),
-      api.listPartners(),
-      api.listConversations(me),
-    ]);
+    const [answers, replies, mostAsked, products, partners, conversations, rules] =
+      await Promise.all([
+        api.listBotAnswers(me),
+        api.listSavedReplies(me),
+        api.listMostAsked(me),
+        api.listProducts(),
+        api.listPartners(),
+        api.listConversations(me),
+        api.listUrgencyRules(),
+      ]);
+    replaceRules(scopeOfViewer(me), rules);
     // Partner: the products it runs. Ecomdy: the products no partner runs (Ads Manager, Ecomdy Media…).
     const partnerProducts = new Set(partners.flatMap((p) => p.productIds));
     const viewer = me;
@@ -148,7 +151,7 @@ async function load(): Promise<State> {
     return {
       kind: 'ready',
       data: {
-        answers: withExtraAnswers(viewer, answers).map(withSampleAnswer),
+        answers: answers.map(withSampleAnswer),
         replies,
         mostAsked: mostAsked.map(withSampleQuestion),
         products,
@@ -393,16 +396,16 @@ export function Library() {
   // "Other" now: requests of a deleted rule use it (its urgency can be moved, so never a fixed "Normal · 4h").
   const fallback = listRules(scope).find((r) => r.id === FALLBACK_RULE_ID) ?? null;
 
-  function moveRule(r: UrgencyRule, to: Urgency) {
+  async function moveRule(r: UrgencyRule, to: Urgency) {
     try {
       const from = r.urgency;
-      urgencyRules.move(scope, r.id, to);
+      await urgencyRules.move(scope, r.id, to);
       setNotice({
         kind: 'ok',
         text: movedLine(to),
-        undo: () => {
+        undo: async () => {
           try {
-            urgencyRules.move(scope, r.id, from);
+            await urgencyRules.move(scope, r.id, from);
             setNotice(null);
           } catch (e) {
             setNotice({ kind: 'error', text: errorText(e) });
@@ -977,8 +980,8 @@ export function Library() {
             startUrgency={ruleForm?.urgency}
             onClose={() => setRuleForm(null)}
             onSave={async (input: RuleInput) => {
-              if (ruleForm?.rule) urgencyRules.update(scope, ruleForm.rule.id, input);
-              else urgencyRules.add(scope, input);
+              if (ruleForm?.rule) await urgencyRules.update(scope, ruleForm.rule.id, input);
+              else await urgencyRules.add(scope, input);
               setNotice({
                 kind: 'ok',
                 text: ruleForm?.rule
@@ -1001,11 +1004,15 @@ export function Library() {
                   variant="secondary"
                   main
                   className="admin-danger"
-                  onClick={() => {
+                  onClick={async () => {
                     if (!deleting) return;
-                    urgencyRules.remove(scope, deleting.id);
-                    setNotice({ kind: 'ok', text: `Rule deleted: “${deleting.text}”.` });
-                    setDeleting(null);
+                    try {
+                      await urgencyRules.remove(scope, deleting.id);
+                      setNotice({ kind: 'ok', text: `Rule deleted: “${deleting.text}”.` });
+                      setDeleting(null);
+                    } catch (error) {
+                      setNotice({ kind: 'error', text: errorText(error) });
+                    }
                   }}
                 >
                   Delete rule

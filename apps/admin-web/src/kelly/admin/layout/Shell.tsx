@@ -1,7 +1,7 @@
 'use client';
 
 import '@/app/kelly-admin-styles';
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Button } from '@/kelly/shared/components';
 import { Link, Outlet, useLocation, useNavigate } from '@/kelly/router';
 import { api } from '../lib/adminApi';
@@ -29,7 +29,7 @@ import { isAway, setAway } from '../lib/presence';
 import { hasUnsaved, setUnsaved, teamWithLocal, unsavedPage } from '../lib/settings';
 import { isShownTo, requestPath, toRow, type InboxRow } from '../lib/requests';
 import { addRecent } from '../lib/search';
-import { isRead, markRead, notificationsFor } from '../lib/notifications';
+import type { Notice } from '../lib/notifications';
 import { NotificationBell } from '../components/NotificationBell';
 import type { Session } from '../lib/session';
 import { clearJustSignedIn, isJustSignedIn } from '../lib/welcome';
@@ -42,6 +42,7 @@ import {
   useRequestsVersion,
   withLocal,
 } from '../lib/store';
+import { retryAfterMs, useVisiblePoll } from '../lib/visible-poll';
 import { WorkButton } from '../components/WorkButton';
 
 import s from './AdminLayout.module.css';
@@ -120,6 +121,8 @@ export function Shell({
   const navigate = useNavigate();
   /** null = still loading (grey placeholders), "failed" = no counts. */
   const [countData, setCountData] = useState<CountData | null | 'failed'>(null);
+  const countRefreshInFlight = useRef(false);
+  const countPollFailureReported = useRef(false);
   const [, setMinute] = useState(0); // "late" follows the clock
   useEffect(() => {
     const t = window.setInterval(() => setMinute((n) => n + 1), 60_000);
@@ -132,7 +135,8 @@ export function Shell({
   const [team, setTeam] = useState<Agent[]>([]);
   // This side's requests, for the bell (worked out in lib/notifications: only your own, never the other side's).
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [, setReadTick] = useState(0); // re-render after "read" changes
+  const [notices, setNotices] = useState<Notice[]>([]);
+  const notificationFailureReported = useRef(false);
   /** The signed-in person's organisation: the partner's name, or "Ecomdy" (Ecomdy's own door only). */
   const orgName = 'Ecomdy';
   useEffect(() => {
@@ -217,6 +221,51 @@ export function Shell({
     };
   }, [version]);
 
+  const refreshCountConversations = useCallback(async () => {
+    if (countRefreshInFlight.current) return 0;
+    countRefreshInFlight.current = true;
+    try {
+      const next = await api.listConversations(me);
+      setConversations(next);
+      setCountData((current) =>
+        current && current !== 'failed' ? { ...current, conversations: next } : current,
+      );
+      countPollFailureReported.current = false;
+      return 0;
+    } catch (error: unknown) {
+      if (!countPollFailureReported.current) {
+        showToast({
+          kind: 'error',
+          content:
+            error instanceof Error ? error.message : 'Request counts could not be refreshed.',
+        });
+        countPollFailureReported.current = true;
+      }
+      return retryAfterMs(error);
+    } finally {
+      countRefreshInFlight.current = false;
+    }
+  }, []);
+  useVisiblePoll(refreshCountConversations, null, 5_000, false);
+
+  const refreshNotifications = useCallback(async () => {
+    try {
+      setNotices(await api.listNotifications());
+      notificationFailureReported.current = false;
+      return 0;
+    } catch (error: unknown) {
+      if (!notificationFailureReported.current) {
+        showToast({
+          kind: 'error',
+          content: error instanceof Error ? error.message : 'Notifications could not be loaded.',
+        });
+        notificationFailureReported.current = true;
+      }
+      return retryAfterMs(error);
+    }
+  }, []);
+  useVisiblePoll(refreshNotifications, version, 15_000);
+
   // The team for the user menu: same side only (a partner's own people, or Ecomdy staff). Never the other side.
   useEffect(() => {
     let live = true;
@@ -248,7 +297,6 @@ export function Shell({
     };
   };
   const roleWord = session.role === 'admin' ? 'Admin' : 'Agent';
-  const notices = notificationsFor(me, conversations.map(withLocal), team);
   // Ctrl+K searches the same live rows as the tables: only what this side may see (never another partner's).
   const searchable =
     countData === 'failed'
@@ -474,19 +522,38 @@ export function Shell({
             <div className={s.topRight}>
               <NotificationBell
                 notices={notices}
-                isRead={(key) => isRead(session.agentId, key)}
+                isRead={(key) => notices.find((notice) => notice.key === key)?.isRead ?? false}
                 onOpen={(n) => {
-                  markRead(session.agentId, [n.key]);
-                  setReadTick((t) => t + 1);
+                  setNotices((items) =>
+                    items.map((notice) =>
+                      notice.key === n.key ? { ...notice, isRead: true } : notice,
+                    ),
+                  );
+                  void api.markNotificationsRead([n.key]).catch((error: unknown) =>
+                    showToast({
+                      kind: 'error',
+                      content:
+                        error instanceof Error
+                          ? error.message
+                          : 'Notification could not be marked read.',
+                    }),
+                  );
                   const c = conversations.find((x) => x.id === n.requestId);
                   navigate(c ? requestPath(me, c) : `${base}/requests/${n.requestId}`);
                 }}
                 onMarkAllRead={() => {
-                  markRead(
-                    session.agentId,
-                    notices.map((n) => n.key),
-                  );
-                  setReadTick((t) => t + 1);
+                  const unreadKeys = notices.filter((notice) => !notice.isRead).map((n) => n.key);
+                  setNotices((items) => items.map((notice) => ({ ...notice, isRead: true })));
+                  if (unreadKeys.length)
+                    void api.markNotificationsRead(unreadKeys).catch((error: unknown) =>
+                      showToast({
+                        kind: 'error',
+                        content:
+                          error instanceof Error
+                            ? error.message
+                            : 'Notifications could not be marked read.',
+                      }),
+                    );
                 }}
               />
               <UserMenu

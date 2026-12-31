@@ -41,3 +41,35 @@ export const conversationIndexes: readonly IndexSpec[] = [
     options: { name: 'conversation_sent_at' },
   },
 ];
+
+export const customerHistoryIndexes: readonly IndexSpec[] = [
+  {
+    collection: CONVERSATIONS,
+    keys: { customerTokenHash: 1, customerHiddenAt: 1, updatedAt: -1, _id: -1 },
+    options: {
+      name: 'customer_token_hidden_updated',
+      partialFilterExpression: { customerTokenHash: { $type: 'string' } },
+    },
+  },
+];
+
+export const conversationWriteIndexes: readonly IndexSpec[] = [
+  {
+    collection: CONVERSATIONS,
+    keys: { customerTokenHash: 1, updatedAt: -1, _id: -1 },
+    options: {
+      name: 'customer_token_updated',
+      partialFilterExpression: { customerTokenHash: { $type: 'string' } },
+    },
+  },
+  {
+    collection: CONVERSATIONS,
+    keys: { partnerId: 1, handledBy: 1, urgency: 1, updatedAt: -1, _id: -1 },
+    options: { name: 'scope_urgency_updated' },
+  },
+  {
+    collection: MESSAGES,
+    keys: { conversationId: 1, visibility: 1, sentAt: 1, _id: 1 },
+    options: { name: 'conversation_visibility_sent_at' },
+  },
+];

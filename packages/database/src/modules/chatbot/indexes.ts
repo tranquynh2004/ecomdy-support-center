@@ -5,7 +5,11 @@ export const botAnswerIndexes: readonly IndexSpec[] = [
   {
     collection: BOT_ANSWERS,
     keys: { seedKey: 1 },
-    options: { name: 'seed_key_unique', unique: true },
+    options: {
+      name: 'seed_key_unique',
+      unique: true,
+      partialFilterExpression: { seedKey: { $type: 'string' } },
+    },
   },
   {
     collection: BOT_ANSWERS,

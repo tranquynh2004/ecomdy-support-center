@@ -34,7 +34,7 @@ import {
   sameDay,
 } from './time';
 import { lastRealReplyMessage, waitingSpans } from './questions';
-import { addBusinessHours } from '@/kelly/shared/api';
+import { addBusinessHours } from '@/kelly/shared/api/helpers';
 import {
   APPEAL_DECIDE_HOURS,
   ruleReplyDue,

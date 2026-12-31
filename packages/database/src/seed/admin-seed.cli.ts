@@ -17,7 +17,7 @@ async function main() {
   try {
     const counts = await seedAdmin(connection.db);
     console.warn(
-      `[seed:admin] inserted ${counts.conversations} conversations, ${counts.messages} messages, ${counts.savedReplies} saved replies, ${counts.botAnswers} bot answers, ${counts.staffUsers} staff users`,
+      `[seed:admin] inserted ${counts.conversations} conversations, ${counts.messages} messages, ${counts.savedReplies} saved replies, ${counts.botAnswers} bot answers, ${counts.urgencyRules} urgency rules, ${counts.teamSettings} team settings, ${counts.staffUsers} staff users`,
     );
   } finally {
     await connection.close();

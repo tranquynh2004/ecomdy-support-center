@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Button } from '@/kelly/shared/components';
 import type { AdminViewer } from '@/kelly/shared/types';
 import { Dropdown } from './Dropdown';
@@ -20,6 +20,7 @@ import {
 import { useToast } from './Toasts';
 import { WorkButton } from './WorkButton';
 import s from './ChatbotSettings.module.css';
+import { api } from '../lib/adminApi';
 
 /**
  * Chatbot knowledge → Chatbot settings tab. Four cards in one column (max 880px):
@@ -35,13 +36,44 @@ import s from './ChatbotSettings.module.css';
 export function useChatbotSettingsForm(viewer: AdminViewer) {
   const [saved, setSaved] = useState(() => getChatbotSettings(viewer));
   const [draft, setDraft] = useState(() => getChatbotSettings(viewer));
+  const [loaded, setLoaded] = useState(false);
+  const [saving, setSaving] = useState(false);
   // The limit is typed as text so "" or "2" can show an error instead of jumping back.
   const [limitText, setLimitText] = useState(() => String(saved.questionLimit));
   const [showErrors, setShowErrors] = useState(false);
-  const [savedToast, setSavedToast] = useState(0); // 0 = hidden; else a key, so a second save restarts it
+  const [notice, setNotice] = useState<{
+    id: number;
+    kind: 'ok' | 'error';
+    text: string;
+  } | null>(null);
 
-  // "Saved" shows in the shared toast stack (components/Toasts): 4s, pause on hover, × to close.
-  useToast(savedToast || null, () => ({ kind: 'ok', content: 'Saved' }));
+  useToast(notice, (value) => ({ kind: value.kind, content: value.text }));
+
+  useEffect(() => {
+    let active = true;
+    api.getTeamSettings().then(
+      ({ chatbot }) => {
+        if (!active) return;
+        saveChatbotSettings(viewer, chatbot);
+        setSaved(chatbot);
+        setDraft(chatbot);
+        setLimitText(String(chatbot.questionLimit));
+        setLoaded(true);
+      },
+      (error: unknown) => {
+        if (active) {
+          setNotice({
+            id: Date.now(),
+            kind: 'error',
+            text: error instanceof Error ? error.message : 'Could not load chatbot settings.',
+          });
+        }
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [viewer]);
 
   const current: ChatbotSettings = {
     ...draft,
@@ -64,18 +96,29 @@ export function useChatbotSettingsForm(viewer: AdminViewer) {
     setShowErrors(false);
   }
 
-  function save() {
+  async function save() {
     if (Object.keys(errors).length) {
       setShowErrors(true);
       return;
     }
-    saveChatbotSettings(viewer, current);
-    const next = getChatbotSettings(viewer);
-    setSaved(next);
-    setDraft(next);
-    setLimitText(String(next.questionLimit));
-    setShowErrors(false);
-    setSavedToast(Date.now());
+    setSaving(true);
+    try {
+      const { chatbot } = await api.updateTeamSettings({ chatbot: current });
+      saveChatbotSettings(viewer, chatbot);
+      setSaved(chatbot);
+      setDraft(chatbot);
+      setLimitText(String(chatbot.questionLimit));
+      setShowErrors(false);
+      setNotice({ id: Date.now(), kind: 'ok', text: 'Saved' });
+    } catch (error) {
+      setNotice({
+        id: Date.now(),
+        kind: 'error',
+        text: error instanceof Error ? error.message : 'Could not save chatbot settings.',
+      });
+    } finally {
+      setSaving(false);
+    }
   }
 
   return {
@@ -83,7 +126,8 @@ export function useChatbotSettingsForm(viewer: AdminViewer) {
     limitText,
     errors: showErrors ? errors : {},
     changed,
-    savedToast,
+    loaded,
+    saving,
     save,
     discard,
     update,
@@ -112,7 +156,7 @@ export function ChatbotSettingsCards({
 }) {
   const { draft, errors, update } = form;
   const id = useId();
-  const off = !canEdit;
+  const off = !canEdit || !form.loaded || form.saving;
 
   return (
     <div className={s.cards}>
@@ -273,7 +317,7 @@ export function ChatbotSettingsCards({
       </Card>
 
       {/* Save bar: only while something differs from the saved values. Sticks to the bottom of the screen. */}
-      {canEdit && form.changed && (
+      {canEdit && form.loaded && form.changed && (
         <div className={s.saveBar} role="region" aria-label="Unsaved changes">
           <p className={s.saveText}>
             <span className={s.dot} aria-hidden="true" />
@@ -283,7 +327,9 @@ export function ChatbotSettingsCards({
             <Button variant="secondary" onClick={form.discard}>
               Discard
             </Button>
-            <WorkButton onClick={form.save}>Save changes</WorkButton>
+            <WorkButton disabled={form.saving} onClick={form.save}>
+              Save changes
+            </WorkButton>
           </div>
         </div>
       )}

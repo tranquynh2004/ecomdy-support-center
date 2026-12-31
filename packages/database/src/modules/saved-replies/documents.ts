@@ -6,7 +6,7 @@ export const SAVED_REPLIES = 'saved_replies';
 
 export const savedReplyDocSchema = z.object({
   _id: z.instanceof(ObjectId),
-  seedKey: z.string().min(1),
+  seedKey: z.string().min(1).nullable(),
   partnerId: z.instanceof(ObjectId).nullable(),
   title: z.string(),
   body: z.string(),

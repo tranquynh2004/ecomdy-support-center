@@ -32,6 +32,12 @@ export interface HelpCenterRepository {
   searchArticles(filter: Page & { categoryId?: string; text: string }): Promise<ArticleRecord[]>;
   findArticleBySlug(slug: string): Promise<(ArticleRecord & { body: string }) | null>;
   listRelated(categoryId: string, excludeId: string, limit: number): Promise<ArticleRecord[]>;
+  submitFeedback(
+    slug: string,
+    voterHash: string,
+    helpful: boolean,
+    requestId?: string,
+  ): Promise<{ articleId: string; helpful: boolean; recordedAt: Date }>;
 }
 
 const BLOCK_SYNONYMS = /\b(suspended|suspend|suspension|banned|disabled|restricted|locked)\b/g;

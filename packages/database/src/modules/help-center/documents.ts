@@ -1,5 +1,17 @@
+import type { ObjectId } from 'mongodb';
+
 export const HELP_CATEGORIES = 'categories';
 export const HELP_ARTICLES = 'articles';
+export const HELP_ARTICLE_FEEDBACK = 'help_article_feedback';
+
+export interface HelpArticleFeedbackDoc {
+  _id: ObjectId;
+  articleId: string;
+  voterHash: string;
+  helpful: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
 
 export interface HelpCategoryDoc {
   _id: string;

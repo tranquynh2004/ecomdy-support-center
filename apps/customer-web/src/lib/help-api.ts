@@ -1,5 +1,6 @@
 import {
   helpArticleResponseSchema,
+  helpArticleFeedbackResponseSchema,
   helpArticlesResponseSchema,
   helpCategoriesResponseSchema,
   helpSlugSchema,
@@ -61,4 +62,17 @@ export async function searchArticles(
   return apiFetch(`/public/help/search?${params}`, helpArticlesResponseSchema, {
     signal: options.signal,
   });
+}
+
+export async function submitArticleFeedback(slug: string, helpful: boolean) {
+  const response = await apiFetch(
+    `/public/help/articles/${encodeURIComponent(slug)}/feedback`,
+    helpArticleFeedbackResponseSchema,
+    {
+      method: 'POST',
+      json: { helpful },
+      idempotencyKey: crypto.randomUUID().replace(/-/g, ''),
+    },
+  );
+  return response.data;
 }

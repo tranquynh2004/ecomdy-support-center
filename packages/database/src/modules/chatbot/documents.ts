@@ -6,7 +6,7 @@ export const BOT_ANSWERS = 'bot_answers';
 
 export const botAnswerDocSchema = z.object({
   _id: z.instanceof(ObjectId),
-  seedKey: z.string().min(1),
+  seedKey: z.string().min(1).nullable(),
   partnerId: z.instanceof(ObjectId).nullable(),
   productId: z.instanceof(ObjectId).nullable(),
   question: z.string(),

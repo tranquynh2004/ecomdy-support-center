@@ -8,6 +8,8 @@ import { searchArticles } from '../../lib/help-api';
 import { BotAvatar } from '../help/BotAvatar';
 import { ArrowRightIcon, XIcon } from '../help/icons';
 import { AskBox } from './AskBox';
+import { MessageLog } from './ChatLog';
+import { useChat } from './engine';
 import s from './chat-panel.module.css';
 
 interface ChatFrameProps {
@@ -20,10 +22,10 @@ type SearchState =
   | { status: 'success'; question: string; attempt: number; articles: HelpArticleSummary[] }
   | { status: 'error'; question: string; attempt: number; message: string };
 
-const CHAT_STATUS = "Chat isn't available yet, your question wasn't sent";
-const HELP_STATUS = "Chat coming soon · we'll search help articles";
+const HELP_STATUS = 'Your messages are private to this support conversation.';
 
 export function ChatFrame({ variant = 'compact', trigger }: ChatFrameProps) {
+  const { engine } = useChat();
   const id = useId();
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [question, setQuestion] = useState('');
@@ -36,6 +38,17 @@ export function ChatFrame({ variant = 'compact', trigger }: ChatFrameProps) {
       : question
         ? { status: 'loading' as const }
         : { status: 'idle' as const };
+  const chatStatus = engine.typing
+    ? 'Sending your message…'
+    : engine.step === 'answered'
+      ? 'HiDY replied. Still need help? Choose an option below.'
+      : engine.step === 'handed'
+        ? "We're looking into it. Please check back here for a reply."
+        : engine.step === 'solved'
+          ? 'This conversation is resolved.'
+          : engine.step === 'open'
+            ? 'This chat is open. Send a message any time.'
+            : 'Ask a question to get help.';
 
   useEffect(() => {
     if (!isChatOpen || !question) return;
@@ -60,6 +73,7 @@ export function ChatFrame({ variant = 'compact', trigger }: ChatFrameProps) {
     setQuestion(nextQuestion);
     setSearchAttempt((attempt) => attempt + 1);
     setIsChatOpen(true);
+    engine.start({ question: nextQuestion });
   }
 
   function closeChat() {
@@ -91,12 +105,7 @@ export function ChatFrame({ variant = 'compact', trigger }: ChatFrameProps) {
             </button>
           </header>
           <div className={s.thread} aria-live="polite">
-            {question && <p className={s.question}>{question}</p>}
-            {question && (
-              <p className={s.unavailable} role="status">
-                {CHAT_STATUS}
-              </p>
-            )}
+            {engine.items.length > 0 && <MessageLog engine={engine} />}
             <section className={s.results} aria-labelledby={`${id}-results`}>
               <h3 id={`${id}-results`} className={s.resultsTitle}>
                 Help articles
@@ -132,7 +141,9 @@ export function ChatFrame({ variant = 'compact', trigger }: ChatFrameProps) {
           </div>
           <div className={s.composer}>
             <AskBox size="compact" onAsk={ask} />
-            <p className={s.helpStatus}>{HELP_STATUS}</p>
+            <p className={s.helpStatus} role="status">
+              {chatStatus} {HELP_STATUS}
+            </p>
           </div>
         </>
       ) : showAskCard ? (
@@ -143,9 +154,7 @@ export function ChatFrame({ variant = 'compact', trigger }: ChatFrameProps) {
               <h2 id={`${id}-cant-find`} className={s.askTitle}>
                 Can&apos;t find it?
               </h2>
-              <p className={s.askSub}>
-                Chat is coming soon. For now, HiDY can help you search our help articles.
-              </p>
+              <p className={s.askSub}>Ask a question here, or search our help articles.</p>
             </div>
           </div>
           <button type="button" className={s.askButton} onClick={() => setIsChatOpen(true)}>

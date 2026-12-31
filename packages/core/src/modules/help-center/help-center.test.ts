@@ -28,6 +28,11 @@ function fakeRepository(): HelpCenterRepository {
     },
     listRelated: async (_categoryId, excludeId, limit) =>
       all.filter((item) => item.id !== excludeId).slice(0, limit),
+    submitFeedback: async (slug, _voterHash, helpful) => ({
+      articleId: slug,
+      helpful,
+      recordedAt: new Date('2026-12-01T00:00:00Z'),
+    }),
   };
 }
 
@@ -76,5 +81,16 @@ describe('help center service', () => {
     expect(toSearchText('My account was suspended')).toBe('my account was blocked');
     expect(toSearchText('"top-up" -card')).toBe('top up card');
     expect(toSearchText('banned products')).toBe('banned products');
+  });
+
+  it('records feedback only for a published article slug', async () => {
+    await expect(service.submitFeedback('article-1', 'a'.repeat(64), true)).resolves.toEqual({
+      articleId: 'article-1',
+      helpful: true,
+      recordedAt: '2026-12-01T00:00:00.000Z',
+    });
+    await expect(service.submitFeedback('missing', 'a'.repeat(64), false)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
   });
 });

@@ -60,6 +60,7 @@ import { DueCell } from '../components/DueCell';
 import { withAway } from '../lib/presence';
 import { isActiveMember } from '../lib/settings';
 import { appealsFor, runAutoEscalation, useRequestsVersion, withLocal } from '../lib/store';
+import { retryAfterMs, useVisiblePoll } from '../lib/visible-poll';
 import {
   ESCALATION_OWNER,
   WEBSITE_PRODUCT,
@@ -118,7 +119,9 @@ interface Loaded {
 }
 
 type State =
-  { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; data: Loaded };
+  | { kind: 'loading' }
+  | { kind: 'error'; message: string; retryAfterMs?: number }
+  | { kind: 'ready'; data: Loaded };
 
 type ParamKey = 'tab' | 'product' | 'status' | 'owner' | 'sort' | 'page' | 'stat';
 
@@ -137,6 +140,8 @@ const hasAnswer = (id: ID) => getRequestInfo(id)?.chatbotCanAnswer ?? false;
  */
 export function Inbox({ combined = false }: { combined?: boolean }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
+  const loadInFlight = useRef(false);
+  const pollFailureReported = useRef(false);
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
@@ -194,13 +199,24 @@ export function Inbox({ combined = false }: { combined?: boolean }) {
         data: { conversations, team, products, partners, myProductIds, targets, appeals },
       };
     } catch (e) {
-      return { kind: 'error', message: errorText(e) };
+      const retryAfter = retryAfterMs(e);
+      return {
+        kind: 'error',
+        message: errorText(e),
+        ...(retryAfter > 0 ? { retryAfterMs: retryAfter } : {}),
+      };
     }
   }, []);
 
   const reload = useCallback(() => {
+    if (loadInFlight.current) return;
+    loadInFlight.current = true;
     setState({ kind: 'loading' });
-    load().then(setState);
+    load()
+      .then(setState)
+      .finally(() => {
+        loadInFlight.current = false;
+      });
   }, [load]);
 
   // Load, and re-read quietly whenever a request changes (lib/store), so the Inbox always agrees with Request detail.
@@ -209,13 +225,36 @@ export function Inbox({ combined = false }: { combined?: boolean }) {
     let live = true;
     load().then((next) => {
       if (!live) return;
-      // A failed quiet refresh keeps what's on screen.
       setState((prev) => (next.kind === 'error' && prev.kind === 'ready' ? prev : next));
     });
     return () => {
       live = false;
     };
   }, [load, version]);
+
+  const refreshConversations = useCallback(async () => {
+    if (loadInFlight.current) return 0;
+    loadInFlight.current = true;
+    try {
+      const conversations = await api.listConversations(me);
+      setState((current) =>
+        current.kind === 'ready'
+          ? { ...current, data: { ...current.data, conversations } }
+          : current,
+      );
+      pollFailureReported.current = false;
+      return 0;
+    } catch (error: unknown) {
+      if (!pollFailureReported.current) {
+        setNotice({ kind: 'error', text: errorText(error) });
+        pollFailureReported.current = true;
+      }
+      return retryAfterMs(error);
+    } finally {
+      loadInFlight.current = false;
+    }
+  }, []);
+  useVisiblePoll(refreshConversations, null, 5_000, false);
 
   /** Change one part of the address. Any change other than the page goes back to page 1. */
   function setParam(key: ParamKey, value: string | null) {

@@ -47,7 +47,7 @@
   text-align: left;
 }
 
-/* Above the headline, only when a team reply is waiting (returning customers). */
+/* Above the headline, only when an unread reply is waiting (returning customers). */
 .notice {
   display: inline-flex;
   align-items: center;
@@ -552,12 +552,9 @@
   background: var(--color-text-secondary);
   border: 2px solid var(--color-bg);
 }
-/* Same colours as the status icons in the list; red = a reply not seen yet; grey for the moment we're still answering. */
+/* Red marks an unread reply; open chats use the neutral color. */
 .sbDot[data-status='looking'] {
   background: var(--color-amber);
-}
-.sbDot[data-status='replied'] {
-  background: var(--color-primary);
 }
 .sbDot[data-status='solved'] {
   background: var(--color-green);
@@ -748,6 +745,11 @@
   background: rgb(47 43 198 / 0.06);
   color: var(--color-primary);
 }
+.sbDelete:disabled,
+.sbClear:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
 .sbEmpty {
   margin: 0;
   padding: 0 0 0 10px;
@@ -771,6 +773,10 @@
   gap: 6px;
   margin: 0;
   line-height: 1.45;
+}
+.sbError {
+  margin: 0;
+  color: var(--color-amber);
 }
 .sbFoot svg {
   flex: none;
