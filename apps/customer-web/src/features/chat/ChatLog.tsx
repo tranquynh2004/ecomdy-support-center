@@ -307,7 +307,16 @@ function focusStar(group: HTMLElement, n: number) {
 }
 
 function QuickReplies({ engine, step }: { engine: ChatEngine; step: ChatEngine['step'] }) {
-  if (step === 'answered') {
+  if (step === 'handed') {
+    return (
+      <div className={s.replies}>
+        <button type="button" className={s.replySecondary} onClick={engine.solved}>
+          That fixed it
+        </button>
+      </div>
+    );
+  }
+  if (step === 'answered' || step === 'open') {
     return (
       <div className={s.replies}>
         <button type="button" className={s.replySecondary} onClick={engine.solved}>
