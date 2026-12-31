@@ -17,7 +17,14 @@ import { ownerOf, type Owner } from './owners';
 import type { Urgency } from './urgencyRules';
 
 export type ChatEventKind =
-  'passed' | 'appeal_sent' | 'assigned' | 'escalated' | 'sent_back' | 'solved' | 'urgency';
+  | 'passed'
+  | 'appeal_sent'
+  | 'assigned'
+  | 'escalated'
+  | 'sent_back'
+  | 'solved'
+  | 'customer_solved'
+  | 'urgency';
 
 export interface ChatEvent {
   kind: ChatEventKind;
@@ -107,7 +114,10 @@ export function chatEvents(
       events.push({ kind, at: c.escalation.at });
   }
 
-  if (solved && !has('solved')) {
+  if (c.customerResolvedAt)
+    events.push({ kind: 'customer_solved', at: c.customerResolvedAt });
+
+  if (solved && !has('solved') && !c.customerResolvedAt) {
     events.push({
       kind: 'solved',
       at: appeal?.status === 'unblocked' && appeal.decidedAt ? appeal.decidedAt : c.updatedAt,

@@ -43,11 +43,11 @@ export function ChatFrame({ variant = 'compact', trigger }: ChatFrameProps) {
     : engine.step === 'answered'
       ? 'HiDY replied. Still need help? Choose an option below.'
       : engine.step === 'handed'
-        ? 'Sent to the Ecomdy support team.'
-        : engine.step === 'teamReplied'
-          ? 'The support team replied.'
-          : engine.step === 'solved'
-            ? 'This conversation is resolved.'
+        ? "We're looking into it. Please check back here for a reply."
+        : engine.step === 'solved'
+          ? 'This conversation is resolved.'
+          : engine.step === 'open'
+            ? 'This chat is open. Send a message any time.'
             : 'Ask a question to get help.';
 
   useEffect(() => {
@@ -155,7 +155,7 @@ export function ChatFrame({ variant = 'compact', trigger }: ChatFrameProps) {
                 Can&apos;t find it?
               </h2>
               <p className={s.askSub}>
-                Chat is coming soon. For now, HiDY can help you search our help articles.
+                Ask a question here, or search our help articles.
               </p>
             </div>
           </div>

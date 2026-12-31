@@ -1,4 +1,5 @@
 import {
+  customerChatDeleteResponseSchema,
   customerChatDetailResponseSchema,
   customerChatSessionResponseSchema,
   customerChatSummaryResponseSchema,
@@ -44,6 +45,21 @@ export async function getCustomerChat(id: string): Promise<CustomerChatDetail> {
     customerChatDetailResponseSchema,
   );
   return result.data;
+}
+
+export async function hideCustomerChat(id: string): Promise<void> {
+  await apiFetch(
+    `/public/chat/conversations/${encodeURIComponent(id)}`,
+    customerChatDeleteResponseSchema,
+    { method: 'DELETE', json: {} },
+  );
+}
+
+export async function hideAllCustomerChats(): Promise<void> {
+  await apiFetch('/public/chat/conversations', customerChatDeleteResponseSchema, {
+    method: 'DELETE',
+    json: {},
+  });
 }
 
 export async function startCustomerChat(

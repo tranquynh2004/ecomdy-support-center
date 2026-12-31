@@ -34,7 +34,7 @@ export function MessageLog({
   onArticle?: () => void;
   wide?: boolean;
 }) {
-  const { items, typing, step } = engine;
+  const { items, typing, step, actionError } = engine;
   const lastMsg = [...items].reverse().find((it) => it.kind === 'msg');
   const lastItem = items[items.length - 1];
   // Once the chat ends with a rating, the "Ask something else" button moves under the rating (the end of the chat).
@@ -97,7 +97,7 @@ export function MessageLog({
           );
         }
         const prev = items[i - 1];
-        // Team replies look the same as automatic ones (one voice for the customer).
+        // Replies share the assistant bubble.
         const side = it.from === 'customer' ? 'customer' : 'bot';
         const prevSide =
           prev && prev.kind === 'msg' ? (prev.from === 'customer' ? 'customer' : 'bot') : null;
@@ -141,6 +141,11 @@ export function MessageLog({
           </li>
         );
       })}
+      {actionError && (
+        <li className={`${s.failed} ${h.fullRow}`} role="alert">
+          {actionError}
+        </li>
+      )}
       {typing && (
         <li className={`${s.msg} ${s.bot}`}>
           <span className={s.typing} aria-label="Searching help articles">
@@ -173,7 +178,7 @@ function SentFiles({ names }: { names: string[] }) {
  * customer's own message, and not when we've just asked them something.
  */
 function waitsForWords(it: Extract<Item, { kind: 'msg' }>, step: ChatEngine['step']): boolean {
-  if (step !== 'answered' && step !== 'teamReplied' && step !== 'appealDecided') return false;
+  if (step !== 'answered' && step !== 'appealDecided') return false;
   return it.from === 'customer' || (!it.articles?.length && it.text.trim().endsWith('?'));
 }
 
@@ -302,7 +307,7 @@ function focusStar(group: HTMLElement, n: number) {
 }
 
 function QuickReplies({ engine, step }: { engine: ChatEngine; step: ChatEngine['step'] }) {
-  if (step === 'answered' || step === 'teamReplied') {
+  if (step === 'answered') {
     return (
       <div className={s.replies}>
         <button type="button" className={s.replySecondary} onClick={engine.solved}>
@@ -486,8 +491,8 @@ export function Composer({ engine, inputRef, variant, status, welcome, examples 
   const isEmail = step === 'email' || step === 'checking';
   const placeholder = isEmail
     ? 'Your email (optional)'
-    : step === 'handed' ||
-        step === 'teamReplied' ||
+    : step === 'open' ||
+        step === 'handed' ||
         step === 'appealSent' ||
         step === 'appealDecided'
       ? 'Reply to us…'
@@ -600,7 +605,7 @@ export function Composer({ engine, inputRef, variant, status, welcome, examples 
         {field}
         {sendButton}
       </div>
-      <p className={s.footnote}>Kept until you reload this page.</p>
+      <p className={s.footnote}>Your chats are saved in this browser.</p>
     </form>
   );
 }

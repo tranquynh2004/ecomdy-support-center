@@ -2850,6 +2850,26 @@ export const adminSeedData: AdminSeedData = {
       lastUsedAt: '2026-12-28T07:57:26.566Z',
     },
     {
+      id: 'ba-10',
+      scope: {
+        side: 'ecomdy',
+      },
+      technical: true,
+      question: 'Why was my ad account blocked?',
+      alsoMatches: [
+        'My account was blocked',
+        'Ad account suspended with no reason',
+        "I'd like to appeal a block",
+      ],
+      answer:
+        'Usually because of an ad policy break, reports from users, brand piracy, unusual activity or a payment problem. Your block notice shows the reason.',
+      articleIds: ['art-10'],
+      issueType: 'account_blocked',
+      active: true,
+      timesUsed: 0,
+      updatedAt: '2026-12-04T08:00:00Z',
+    },
+    {
       id: 'ba-3',
       scope: {
         side: 'partner',

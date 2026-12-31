@@ -142,6 +142,7 @@ export interface Conversation {
   entry: Entry;
   issueType: IssueType | null;
   status: ConversationStatus;
+  customerResolvedAt?: ISODate | null;
   urgency?: 'urgent' | 'normal' | 'low';
   replyTimeHours?: number;
   /** Who on the team owns it (admin view). null = unassigned. */

@@ -1,7 +1,9 @@
 import { z } from 'zod';
-import { conversationStatusSchema } from '../enums';
 import { dataEnvelope, listEnvelope, paginationQuerySchema } from '../common/envelope';
 import { customerAppealSummarySchema } from './customer-appeal';
+
+export const customerChatStatusSchema = z.enum(['OPEN', 'SOLVED', 'CLOSED']);
+export type CustomerChatStatus = z.infer<typeof customerChatStatusSchema>;
 
 export const customerChatEmptyInputSchema = z.object({}).strict();
 export type CustomerChatEmptyInput = z.infer<typeof customerChatEmptyInputSchema>;
@@ -20,7 +22,7 @@ export type CustomerChatRatingInput = z.infer<typeof customerChatRatingInputSche
 
 export const customerChatMessageSchema = z.object({
   id: z.string().min(1),
-  from: z.enum(['BOT', 'CUSTOMER', 'TEAM']),
+  from: z.enum(['BOT', 'CUSTOMER']),
   text: z.string(),
   sentAt: z.iso.datetime(),
 });
@@ -36,7 +38,7 @@ export const customerChatRatingSchema = z.object({
 export const customerChatSummarySchema = z.object({
   id: z.string().regex(/^[a-f0-9]{24}$/),
   title: z.string(),
-  status: conversationStatusSchema,
+  status: customerChatStatusSchema,
   updatedAt: z.iso.datetime(),
 });
 export type CustomerChatSummary = z.infer<typeof customerChatSummarySchema>;
@@ -55,6 +57,7 @@ export type CustomerChatListQuery = z.infer<typeof customerChatListQuerySchema>;
 export const customerChatSessionResponseSchema = dataEnvelope(z.object({ ready: z.literal(true) }));
 export const customerChatSummaryResponseSchema = listEnvelope(customerChatSummarySchema);
 export const customerChatDetailResponseSchema = dataEnvelope(customerChatDetailSchema);
+export const customerChatDeleteResponseSchema = z.null();
 
 export const helpArticleFeedbackInputSchema = z.object({
   helpful: z.boolean(),

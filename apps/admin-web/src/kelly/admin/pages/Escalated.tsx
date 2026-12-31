@@ -37,6 +37,7 @@ import {
   type WhyEscalated,
 } from '../lib/requests';
 import { runAutoEscalation, useRequestsVersion, withLocal } from '../lib/store';
+import { retryAfterMs, useVisiblePoll } from '../lib/visible-poll';
 import { todayLabel } from '../lib/time';
 import {
   inStat,
@@ -97,7 +98,9 @@ interface Loaded {
 }
 
 type State =
-  { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; data: Loaded };
+  | { kind: 'loading' }
+  | { kind: 'error'; message: string; retryAfterMs?: number }
+  | { kind: 'ready'; data: Loaded };
 
 interface EscalatedRow extends InboxRow {
   partnerId: ID;
@@ -114,6 +117,8 @@ const errorText = (err: unknown) =>
 
 export function Escalated() {
   const [state, setState] = useState<State>({ kind: 'loading' });
+  const loadInFlight = useRef(false);
+  const pollFailureReported = useRef(false);
   // Entrance on first load (lib/motion); later filter / sort / search changes only crossfade the list.
   const entrance = useEntrance(state.kind !== 'loading', {
     cards: ESCALATED_STATS.length,
@@ -157,27 +162,65 @@ export function Escalated() {
         },
       };
     } catch (err) {
-      return { kind: 'error', message: errorText(err) };
+      const retryAfter = retryAfterMs(err);
+      return {
+        kind: 'error',
+        message: errorText(err),
+        ...(retryAfter > 0 ? { retryAfterMs: retryAfter } : {}),
+      };
     }
   }, []);
 
   const reload = useCallback(() => {
+    if (loadInFlight.current) return;
+    loadInFlight.current = true;
     setState({ kind: 'loading' });
-    load().then(setState);
+    load()
+      .then(setState)
+      .finally(() => {
+        loadInFlight.current = false;
+      });
   }, [load]);
 
   // Load, and re-read quietly whenever a request changes (reassign, reply, send back, auto-escalation).
   const version = useRequestsVersion();
   useEffect(() => {
     let live = true;
-    load().then((next) => {
-      if (!live) return;
-      setState((prev) => (next.kind === 'error' && prev.kind === 'ready' ? prev : next));
-    });
+    load()
+      .then((next) => {
+        if (!live) return;
+        setState((prev) => (next.kind === 'error' && prev.kind === 'ready' ? prev : next));
+      });
     return () => {
       live = false;
     };
   }, [load, version]);
+
+  const refreshConversations = useCallback(async () => {
+    if (loadInFlight.current) return 0;
+    loadInFlight.current = true;
+    try {
+      const conversations = (await api.listConversations(me, { escalated: true })).filter(
+        isEscalatedToEcomdy,
+      );
+      setState((current) =>
+        current.kind === 'ready'
+          ? { ...current, data: { ...current.data, conversations } }
+          : current,
+      );
+      pollFailureReported.current = false;
+      return 0;
+    } catch (error: unknown) {
+      if (!pollFailureReported.current) {
+        setNoticeError(errorText(error));
+        pollFailureReported.current = true;
+      }
+      return retryAfterMs(error);
+    } finally {
+      loadInFlight.current = false;
+    }
+  }, []);
+  useVisiblePoll(refreshConversations, null, 5_000, false);
 
   function setParam(key: 'tab' | 'partner' | 'product' | 'why' | 'stat', value: string) {
     const next = new URLSearchParams(params);

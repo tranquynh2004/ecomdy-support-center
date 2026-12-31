@@ -8,6 +8,7 @@ export class ApiError extends Error {
     readonly code: string,
     message: string,
     readonly requestId?: string,
+    readonly retryAfterSeconds: number | null = null,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -60,14 +61,26 @@ export async function apiFetch<S extends z.ZodType>(
   const payload: unknown = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
     const parsed = errorBodySchema.safeParse(payload);
+    const retryAfterHeader = response.headers.get('Retry-After');
+    const retryAfterSeconds =
+      retryAfterHeader && Number.isFinite(Number(retryAfterHeader))
+        ? Number(retryAfterHeader)
+        : null;
     throw parsed.success
       ? new ApiError(
           response.status,
           parsed.data.error.code,
           parsed.data.error.message,
           parsed.data.error.requestId,
+          retryAfterSeconds,
         )
-      : new ApiError(response.status, 'UNKNOWN', `Request failed with status ${response.status}`);
+      : new ApiError(
+          response.status,
+          'UNKNOWN',
+          `Request failed with status ${response.status}`,
+          undefined,
+          retryAfterSeconds,
+        );
   }
   return schema.parse(payload);
 }

@@ -10,6 +10,7 @@ import {
   createMongo,
   migrations,
   runMigrations,
+  CONVERSATIONS,
   type MessageDoc,
   type MongoConnection,
   MESSAGES,
@@ -81,7 +82,7 @@ describe.skipIf(!mongoUri || !redisUrl)('public customer chat API', () => {
     const startedBody: unknown = await startedResponse.json();
     const started = customerChatDetailResponseSchema.parse(startedBody).data;
     expect(JSON.stringify(startedBody)).not.toContain(cookie?.split('=')[1] ?? '');
-    expect(started.status).toBe('WAITING_FOR_TEAM');
+    expect(started.status).toBe('OPEN');
 
     const secretNote: MessageDoc = {
       _id: new ObjectId(),
@@ -130,5 +131,130 @@ describe.skipIf(!mongoUri || !redisUrl)('public customer chat API', () => {
       stars: 5,
       done: true,
     });
+  });
+
+  it('records only one handoff when the action is submitted twice', async () => {
+    const startedResponse = await fetch(`${base}/conversations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Please help with an unlisted issue.' }),
+    });
+    const started = customerChatDetailResponseSchema.parse(await startedResponse.json()).data;
+    const cookie = startedResponse.headers.get('set-cookie')?.split(';')[0];
+    expect(cookie).toBeTruthy();
+
+    const conversationId = new ObjectId(started.id);
+    await mongo.db.collection(CONVERSATIONS).updateOne(
+      { _id: conversationId },
+      { $set: { status: 'BOT_ANSWERING' } },
+    );
+    const messageCount = await mongo.db
+      .collection<MessageDoc>(MESSAGES)
+      .countDocuments({ conversationId });
+    const auditLogs = mongo.db.collection('audit_logs');
+    const outboxEvents = mongo.db.collection('outbox_events');
+    const auditCount = await auditLogs.countDocuments({});
+    const outboxCount = await outboxEvents.countDocuments({});
+
+    const handoff = () =>
+      fetch(`${base}/conversations/${started.id}/handoff`, {
+        method: 'POST',
+        headers: { Cookie: cookie!, 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+    const first = await handoff();
+    const second = await handoff();
+
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+    expect(customerChatDetailResponseSchema.parse(await first.json()).data.status).toBe('OPEN');
+    expect(customerChatDetailResponseSchema.parse(await second.json()).data.status).toBe('OPEN');
+    expect(
+      await mongo.db
+        .collection<MessageDoc>(MESSAGES)
+        .countDocuments({ conversationId }),
+    ).toBe(messageCount + 1);
+    expect(await auditLogs.countDocuments({})).toBe(auditCount + 1);
+    expect(await outboxEvents.countDocuments({})).toBe(outboxCount + 1);
+  });
+
+  it('records one customer resolution and reopens when the customer messages again', async () => {
+    const startedResponse = await fetch(`${base}/conversations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Please help with an issue.' }),
+    });
+    const started = customerChatDetailResponseSchema.parse(await startedResponse.json()).data;
+    const cookie = startedResponse.headers.get('set-cookie')?.split(';')[0];
+    expect(cookie).toBeTruthy();
+
+    const conversationId = new ObjectId(started.id);
+    await mongo.db.collection(CONVERSATIONS).updateOne(
+      { _id: conversationId },
+      { $set: { status: 'BOT_ANSWERING' } },
+    );
+    const messages = mongo.db.collection<MessageDoc>(MESSAGES);
+    const messageCount = await messages.countDocuments({ conversationId });
+    const auditLogs = mongo.db.collection('audit_logs');
+    const outboxEvents = mongo.db.collection('outbox_events');
+    const resolve = () =>
+      fetch(`${base}/conversations/${started.id}/resolution`, {
+        method: 'POST',
+        headers: { Cookie: cookie!, 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+
+    const firstResolution = await resolve();
+    const secondResolution = await resolve();
+    expect(firstResolution.status).toBe(201);
+    expect(secondResolution.status).toBe(201);
+    expect(
+      customerChatDetailResponseSchema.parse(await firstResolution.json()).data.status,
+    ).toBe('SOLVED');
+    expect(
+      customerChatDetailResponseSchema.parse(await secondResolution.json()).data.status,
+    ).toBe('SOLVED');
+    expect(
+      await auditLogs.countDocuments({
+        action: 'conversation.customer_resolved',
+        'entity.id': started.id,
+      }),
+    ).toBe(1);
+    expect(
+      await outboxEvents.countDocuments({
+        type: 'conversation.customer_resolved',
+        'payload.conversationId': started.id,
+      }),
+    ).toBe(1);
+
+    const solved = await mongo.db.collection(CONVERSATIONS).findOne({ _id: conversationId });
+    expect(solved?.customerResolvedAt).toBeInstanceOf(Date);
+    expect(solved?.status).toBe('SOLVED');
+
+    const followUp = await fetch(`${base}/conversations/${started.id}/messages`, {
+      method: 'POST',
+      headers: { Cookie: cookie!, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'I have another question.' }),
+    });
+    expect(followUp.status).toBe(201);
+    const reopened = customerChatDetailResponseSchema.parse(await followUp.json()).data;
+    expect(reopened.status).toBe('OPEN');
+    expect(reopened.messages.at(-1)?.from).toBe('CUSTOMER');
+    const reopenedDoc = await mongo.db.collection(CONVERSATIONS).findOne({ _id: conversationId });
+    expect(reopenedDoc?.status).toBe('WAITING_FOR_TEAM');
+    expect(reopenedDoc?.customerResolvedAt).toEqual(solved?.customerResolvedAt);
+    expect(await messages.countDocuments({ conversationId })).toBe(messageCount + 1);
+    expect(
+      await auditLogs.countDocuments({
+        action: 'conversation.customer_reopened',
+        'entity.id': started.id,
+      }),
+    ).toBe(1);
+    expect(
+      await outboxEvents.countDocuments({
+        type: 'conversation.customer_reopened',
+        'payload.conversationId': started.id,
+      }),
+    ).toBe(1);
   });
 });

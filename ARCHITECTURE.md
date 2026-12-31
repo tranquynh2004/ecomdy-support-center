@@ -90,7 +90,8 @@ apps/api, apps/worker      (vỏ: HTTP / job, composition root)
 | `escalations` | `escalations` | lịch sử escalate/send-back |
 | `sla` | `reply_time_targets` | tính hạn trả lời |
 | `appeals` | `account_blocks`, `appeals` | |
-| `chatbot` | `bot_answers`, `most_asked_items` | |
+| `chatbot` | `bot_answers`, `most_asked_items`, `urgency_rules` | |
+| `team-settings` | `team_settings` | cấu hình scope-team: reply time, escalation, chatbot |
 | `saved-replies` | `saved_replies` | |
 | `webhooks` | `webhook_events` | inbox chống trùng |
 | `outbox` | `outbox_events` | |

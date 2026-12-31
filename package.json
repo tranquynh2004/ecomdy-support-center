@@ -21,6 +21,7 @@
     "infra:down": "docker compose down",
     "db:migrate": "pnpm --filter @ecomdy/database run migrate",
     "db:seed": "pnpm --filter @ecomdy/database run seed",
+    "db:seed:admin": "pnpm --filter @ecomdy/database run seed:admin",
     "setup:env": "node scripts/ensure-env.mjs"
   },
   "devDependencies": {

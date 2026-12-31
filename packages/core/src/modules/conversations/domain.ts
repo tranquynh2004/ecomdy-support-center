@@ -93,6 +93,12 @@ export interface ConversationRepository {
   ): Promise<{ conversation: ConversationDoc; note: MessageDoc | null }>;
   listCustomer(tokenHash: string, query: CustomerConversationQuery): Promise<ConversationDoc[]>;
   findCustomer(tokenHash: string, id: ObjectId): Promise<ConversationDoc | null>;
+  hideCustomerConversation(
+    tokenHash: string,
+    conversationId: ObjectId,
+    requestId?: string,
+  ): Promise<void>;
+  hideAllCustomerConversations(tokenHash: string, requestId?: string): Promise<void>;
   mutateCustomer(
     tokenHash: string,
     mutation: CustomerConversationMutation,

@@ -24,6 +24,9 @@ import type {
 import type { AuditService } from '../audit';
 import type { OutboxService } from '../outbox';
 
+const CUSTOMER_FALLBACK_MESSAGE =
+  "Thanks for your message. We're looking into it, please check back here for a reply.";
+
 export function conversationScopeFilter(scope: Scope): Filter<ConversationDoc> {
   if (scope.side === 'ECOMDY')
     return {
@@ -305,22 +308,23 @@ export function createMongoConversationRepository(deps: {
           assigneeId: null,
           appealId: null,
           customerTokenHash: tokenHash,
+          customerHiddenAt: null,
           createdAt: now,
           updatedAt: now,
         };
         messagesToInsert = [
           customerMessage(conversationId, mutation.text, now),
-          botMessage(
-            conversationId,
-            mutation.botAnswer ?? "I couldn't find a matching answer. I've passed this to the support team.",
-            now,
-          ),
+          botMessage(conversationId, mutation.botAnswer ?? CUSTOMER_FALLBACK_MESSAGE, now),
         ];
         await conversations.insertOne(conversation, { session });
         action = 'conversation.customer_created';
       } else {
         const current = await conversations.findOne(
-          { _id: mutation.conversationId, customerTokenHash: tokenHash },
+          {
+            _id: mutation.conversationId,
+            customerTokenHash: tokenHash,
+            customerHiddenAt: null,
+          },
           { session },
         );
         if (!current) throw new DomainError('NOT_FOUND', 'Conversation not found.');
@@ -343,38 +347,36 @@ export function createMongoConversationRepository(deps: {
         let nextStatus = current.status;
 
         if (mutation.type === 'SEND') {
-          if (current.status === 'SOLVED' || current.status === 'CLOSED')
-            throw new DomainError('INVALID_STATE_TRANSITION', 'This conversation is resolved.');
+          if (current.status === 'CLOSED')
+            throw new DomainError('INVALID_STATE_TRANSITION', 'This conversation is closed.');
           messagesToInsert.push(customerMessage(conversationId, mutation.text, now));
-          if (current.status === 'BOT_ANSWERING') {
+          action =
+            current.status === 'SOLVED'
+              ? 'conversation.customer_reopened'
+              : 'conversation.customer_message_created';
+          if (current.status === 'SOLVED') {
+            nextStatus = 'WAITING_FOR_TEAM';
+          } else if (current.status === 'BOT_ANSWERING') {
             if (mutation.appealOffer) set.issueType = 'ACCOUNT_BLOCKED';
             if (mutation.botAnswer) messagesToInsert.push(botMessage(conversationId, mutation.botAnswer, now));
             else {
-              messagesToInsert.push(
-                botMessage(
-                  conversationId,
-                  "I couldn't find a matching answer. I've passed this to the support team.",
-                  now,
-                ),
-              );
+              messagesToInsert.push(botMessage(conversationId, CUSTOMER_FALLBACK_MESSAGE, now));
               nextStatus = 'WAITING_FOR_TEAM';
             }
           } else if (current.status === 'TEAM_REPLIED' || current.status === 'WAITING_FOR_CUSTOMER') {
             nextStatus = 'WAITING_FOR_TEAM';
           }
-          action = 'conversation.customer_message_created';
         } else if (mutation.type === 'HANDOFF') {
           if (current.status !== 'BOT_ANSWERING')
             throw new DomainError('INVALID_STATE_TRANSITION', 'This conversation cannot be handed off.');
-          messagesToInsert.push(
-            botMessage(conversationId, "I've passed this to the support team. They'll reply here.", now),
-          );
+          messagesToInsert.push(botMessage(conversationId, CUSTOMER_FALLBACK_MESSAGE, now));
           nextStatus = 'WAITING_FOR_TEAM';
           action = 'conversation.customer_handed_off';
         } else if (mutation.type === 'RESOLVE') {
           if (current.status === 'SOLVED' || current.status === 'CLOSED')
             throw new DomainError('INVALID_STATE_TRANSITION', 'This conversation is already resolved.');
           set.resolvedFromStatus = current.status;
+          set.customerResolvedAt = now;
           nextStatus = 'SOLVED';
           action = 'conversation.customer_resolved';
         } else {
@@ -390,14 +392,22 @@ export function createMongoConversationRepository(deps: {
         }
 
         if (mutation.type !== 'RATE') set.status = nextStatus;
+        const unset = mutation.type === 'SEND' && current.status === 'SOLVED'
+          ? { resolvedFromStatus: '' as const }
+          : null;
         const changed = await conversations.updateOne(
           {
             _id: conversationId,
             customerTokenHash: tokenHash,
+            customerHiddenAt: null,
             status: current.status,
             updatedAt: current.updatedAt,
           },
-          { $set: set, $inc: { version: 1 } },
+          {
+            $set: set,
+            ...(unset ? { $unset: unset } : {}),
+            $inc: { version: 1 },
+          },
           { session },
         );
         if (changed.modifiedCount !== 1)
@@ -414,6 +424,9 @@ export function createMongoConversationRepository(deps: {
           metadata: {
             ...(mutation.type === 'CREATE' ? { status: conversation.status } : {}),
             ...(mutation.type === 'RATE' ? { stars: mutation.stars, done: mutation.done } : {}),
+            ...(mutation.type === 'SEND' && conversation.status === 'SOLVED'
+              ? { reopenedFrom: 'SOLVED' }
+              : {}),
           },
         },
         session,
@@ -424,7 +437,11 @@ export function createMongoConversationRepository(deps: {
       });
 
       const saved = await conversations.findOne(
-        { _id: conversationId, customerTokenHash: tokenHash },
+        {
+          _id: conversationId,
+          customerTokenHash: tokenHash,
+          customerHiddenAt: null,
+        },
         { session },
       );
       if (!saved) throw new DomainError('NOT_FOUND', 'Conversation not found.');
@@ -477,6 +494,7 @@ export function createMongoConversationRepository(deps: {
       return conversations
         .find({
           customerTokenHash: tokenHash,
+          customerHiddenAt: null,
           ...(cursor
             ? {
                 $or: [
@@ -493,14 +511,83 @@ export function createMongoConversationRepository(deps: {
     async findCustomer(tokenHash: string, id: ObjectId) {
       if (!/^[a-f0-9]{64}$/.test(tokenHash))
         throw new DomainError('UNAUTHENTICATED', 'Guest chat access is required.');
-      return conversations.findOne({ _id: id, customerTokenHash: tokenHash });
+      return conversations.findOne({
+        _id: id,
+        customerTokenHash: tokenHash,
+        customerHiddenAt: null,
+      });
+    },
+    async hideCustomerConversation(tokenHash, conversationId, requestId) {
+      if (!/^[a-f0-9]{64}$/.test(tokenHash))
+        throw new DomainError('UNAUTHENTICATED', 'Guest chat access is required.');
+      await withTransaction(deps.mongo, async (session) => {
+        const now = deps.now();
+        const changed = await conversations.updateOne(
+          {
+            _id: conversationId,
+            customerTokenHash: tokenHash,
+            customerHiddenAt: null,
+          },
+          { $set: { customerHiddenAt: now }, $inc: { version: 1 } },
+          { session },
+        );
+        if (changed.matchedCount === 0) {
+          const owned = await conversations.findOne(
+            { _id: conversationId, customerTokenHash: tokenHash },
+            { session, projection: { _id: 1 } },
+          );
+          if (!owned) throw new DomainError('NOT_FOUND', 'Conversation not found.');
+          return;
+        }
+        await deps.audit.record(
+          {
+            actor: { type: 'SYSTEM', id: 'PUBLIC_CUSTOMER' },
+            action: 'conversation.customer_hidden',
+            entity: { type: 'conversation', id: conversationId.toHexString() },
+            ...(requestId ? { requestId } : {}),
+          },
+          session,
+        );
+        await deps.outbox.enqueue(session, {
+          type: 'conversation.customer_hidden',
+          payload: { conversationId: conversationId.toHexString() },
+        });
+      });
+    },
+    async hideAllCustomerConversations(tokenHash, requestId) {
+      if (!/^[a-f0-9]{64}$/.test(tokenHash))
+        throw new DomainError('UNAUTHENTICATED', 'Guest chat access is required.');
+      await withTransaction(deps.mongo, async (session) => {
+        const changed = await conversations.updateMany(
+          { customerTokenHash: tokenHash, customerHiddenAt: null },
+          { $set: { customerHiddenAt: deps.now() }, $inc: { version: 1 } },
+          { session },
+        );
+        if (changed.modifiedCount === 0) return;
+
+        const operationId = new ObjectId().toHexString();
+        await deps.audit.record(
+          {
+            actor: { type: 'SYSTEM', id: 'PUBLIC_CUSTOMER' },
+            action: 'conversation.customer_history_cleared',
+            entity: { type: 'customer_history', id: operationId },
+            ...(requestId ? { requestId } : {}),
+            metadata: { conversationCount: changed.modifiedCount },
+          },
+          session,
+        );
+        await deps.outbox.enqueue(session, {
+          type: 'conversation.customer_history_cleared',
+          payload: { operationId, conversationCount: changed.modifiedCount },
+        });
+      });
     },
     async attachCustomerAppeal(tokenHash, conversationId, appealId, requestId) {
       if (!/^[a-f0-9]{64}$/.test(tokenHash))
         throw new DomainError('UNAUTHENTICATED', 'Guest chat access is required.');
       await withTransaction(deps.mongo, async (session) => {
         const current = await conversations.findOne(
-          { _id: conversationId, customerTokenHash: tokenHash },
+          { _id: conversationId, customerTokenHash: tokenHash, customerHiddenAt: null },
           { session },
         );
         if (!current) throw new DomainError('NOT_FOUND', 'Conversation not found.');
@@ -511,6 +598,7 @@ export function createMongoConversationRepository(deps: {
           {
             _id: conversationId,
             customerTokenHash: tokenHash,
+            customerHiddenAt: null,
             appealId: null,
             updatedAt: current.updatedAt,
           },

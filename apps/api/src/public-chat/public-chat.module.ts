@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   Inject,
   Module,
   Param,
@@ -94,7 +96,7 @@ export class PublicChatController {
   }
 
   @Get('conversations/:id')
-  @RateLimit({ limit: 60, windowSeconds: 60 })
+  @RateLimit({ limit: 120, windowSeconds: 60 })
   async get(
     @Req() request: Request,
     @Param('id', new ZodValidationPipe(objectIdSchema)) id: string,
@@ -106,6 +108,40 @@ export class PublicChatController {
     };
   }
 
+  @Delete('conversations/:id')
+  @HttpCode(204)
+  @RateLimit({ limit: 20, windowSeconds: 60 })
+  async hideConversation(
+    @Req() request: RequestWithId,
+    @Param('id', new ZodValidationPipe(objectIdSchema)) id: string,
+    @Body(new ZodValidationPipe(customerChatEmptyInputSchema)) _body: CustomerChatEmptyInput,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<void> {
+    noStore(response);
+    const token = requireToken(request);
+    await this.core.conversations.hideCustomerConversation(
+      customerTokenHash(token),
+      id,
+      request.id,
+    );
+  }
+
+  @Delete('conversations')
+  @HttpCode(204)
+  @RateLimit({ limit: 10, windowSeconds: 60 })
+  async hideAllConversations(
+    @Req() request: RequestWithId,
+    @Body(new ZodValidationPipe(customerChatEmptyInputSchema)) _body: CustomerChatEmptyInput,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<void> {
+    noStore(response);
+    const token = requireToken(request);
+    await this.core.conversations.hideAllCustomerConversations(
+      customerTokenHash(token),
+      request.id,
+    );
+  }
+
   @Post('conversations/:id/appeals')
   @RateLimit({ limit: 5, windowSeconds: 60 })
   async submitAppeal(
@@ -115,8 +151,10 @@ export class PublicChatController {
     @Res({ passthrough: true }) response: Response,
   ) {
     const token = requireToken(request);
+    const tokenHash = customerTokenHash(token);
+    await this.core.conversations.getCustomer(tokenHash, id);
     const appeal = await this.core.appeals.submitCustomerAppeal(
-      customerTokenHash(token),
+      tokenHash,
       id,
       body,
       request.id,
@@ -147,7 +185,7 @@ export class PublicChatController {
   }
 
   @Post('conversations/:id/messages')
-  @RateLimit({ limit: 20, windowSeconds: 60 })
+  @RateLimit({ limit: 30, windowSeconds: 60 })
   async send(
     @Req() request: RequestWithId,
     @Param('id', new ZodValidationPipe(objectIdSchema)) id: string,
@@ -170,7 +208,7 @@ export class PublicChatController {
   }
 
   @Post('conversations/:id/handoff')
-  @RateLimit({ limit: 10, windowSeconds: 60 })
+  @RateLimit({ limit: 30, windowSeconds: 60 })
   async handoff(
     @Req() request: RequestWithId,
     @Param('id', new ZodValidationPipe(objectIdSchema)) id: string,
@@ -196,8 +234,15 @@ export class PublicChatController {
     @Res({ passthrough: true }) response: Response,
   ) {
     const token = requireToken(request);
+    const tokenHash = customerTokenHash(token);
+    const appeal = await this.core.appeals.getCustomerAppeal(tokenHash, id);
+    if (appeal?.status === 'SENT' || appeal?.status === 'IN_REVIEW')
+      throw new DomainError(
+        'INVALID_STATE_TRANSITION',
+        'An appeal awaiting a decision cannot be marked as solved.',
+      );
     await this.core.conversations.resolveCustomer(
-      customerTokenHash(token),
+      tokenHash,
       id,
       request.id,
     );

@@ -180,12 +180,13 @@ Có ở `/auth/*` (theo IP, email, challenge), `/public/*` (theo IP và phiên) 
 - `POST /staff/conversations/:id/replies` · `POST …/info-requests` · `POST …/notes`
 - `PUT /staff/conversations/:id/assignee`
 - `POST /staff/conversations/:id/escalations` (partner → Ecomdy) · `POST /staff/conversations/:id/send-backs` (Ecomdy → partner)
-- `GET /staff/saved-replies` + CRUD · `GET /staff/bot-answers` + CRUD · `GET /staff/analytics/overview`
+- `GET/POST /staff/saved-replies` · `PUT/DELETE /staff/saved-replies/:id` · `GET/POST /staff/bot-answers` · `PUT/DELETE /staff/bot-answers/:id`
+- `GET/POST /staff/urgency-rules` · `PUT/DELETE /staff/urgency-rules/:id` · `GET/PUT /staff/team-settings`
+- `GET /staff/analytics/overview`
 - `GET /staff/events` (SSE inbox)
 
 **admin**
 - `GET /admin/team` · `POST /admin/team/invitations` · `PATCH /admin/team/:id`
-- `GET/PUT /admin/reply-time-targets` · `GET/PUT /admin/escalation-rules`
 - `GET /admin/partners` · `POST /admin/partners` (chỉ `side=ECOMDY`)
 - `PUT /admin/help/articles/:slug` (chỉ `side=ECOMDY`)
 

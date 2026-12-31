@@ -81,6 +81,7 @@ import {
 } from '../lib/store';
 import { prefersReducedMotion, useEntrance } from '../lib/motion';
 import { useWork, type WorkPhase } from '../lib/work';
+import { retryAfterMs, useVisiblePoll } from '../lib/visible-poll';
 import { useToast } from '../components/Toasts';
 import s from './RequestDetail.module.css';
 
@@ -220,6 +221,8 @@ export function RequestDetailRoute() {
 
 function RequestDetail({ id }: { id: ID }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
+  const loadInFlight = useRef(false);
+  const pollFailureReported = useRef(false);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   useToast(notice, (n) => ({ kind: n.kind, content: n.text })); // components/Toasts: 4s, pause on hover, Ã— to close
   const [escalateOpen, setEscalateOpen] = useState(false);
@@ -236,6 +239,7 @@ function RequestDetail({ id }: { id: ID }) {
   });
   // The chat scrolls inside its card; the composer sits right under it, in normal flow (see useChatPanel).
   const chatScrollRef = useRef<HTMLDivElement>(null);
+  const chatWasAtBottom = useRef(true);
   const composerRef = useRef<HTMLDivElement>(null);
   useChatPanel(
     chatScrollRef,
@@ -282,7 +286,7 @@ function RequestDetail({ id }: { id: ID }) {
     // A held reply that has just gone out is the same message with its real id: nothing new to show.
     const fresh = chatIds.filter((x) => !seen.current!.has(x) && !wasOnHold(x));
     fresh.forEach((x) => seen.current!.add(x));
-    if (fresh.length && panel)
+    if (fresh.length && panel && chatWasAtBottom.current)
       panel.scrollTo({
         top: panel.scrollHeight,
         behavior: prefersReducedMotion() ? 'auto' : 'smooth',
@@ -310,26 +314,73 @@ function RequestDetail({ id }: { id: ID }) {
   // Back to the list with the same tab and filters the admin came from.
   const backTo = fromAll ? from : `${listPath}${from}`;
 
+  const refreshConversation = useCallback(async () => {
+    if (loadInFlight.current) return 0;
+    loadInFlight.current = true;
+    try {
+      const [c, allNotes] = await Promise.all([
+        api.getConversationForAdmin(me, id),
+        api.listInternalNotes(me, id),
+      ]);
+      if (!isShownTo(me, c)) {
+        setState({ kind: 'notFound' });
+        return 0;
+      }
+      setState((current) => {
+        if (current.kind !== 'ready') return current;
+        const notes =
+          me.side === 'partner'
+            ? allNotes.filter(
+                (note) => current.data.agents.find((agent) => agent.id === note.agentId)?.team !== 'ecomdy',
+              )
+            : allNotes;
+        return { ...current, data: { ...current.data, c, notes } };
+      });
+      pollFailureReported.current = false;
+      return 0;
+    } catch (error: unknown) {
+      if (error instanceof NotFoundError) {
+        setState({ kind: 'notFound' });
+        return 0;
+      }
+      if (!pollFailureReported.current) {
+        setNotice({ kind: 'error', text: errorText(error) });
+        pollFailureReported.current = true;
+      }
+      return retryAfterMs(error);
+    } finally {
+      loadInFlight.current = false;
+    }
+  }, [id]);
+  useVisiblePoll(refreshConversation, null, 5_000, false);
+
   const reload = useCallback(() => {
+    if (loadInFlight.current) return;
+    loadInFlight.current = true;
     setState({ kind: 'loading' });
-    load(id).then(setState);
+    void load(id).then(setState).finally(() => {
+      loadInFlight.current = false;
+    });
   }, [id]);
 
   // Load, and re-read quietly whenever any request changes (e.g. after Send or Solve).
   useEffect(() => {
     let live = true;
-    load(id).then((next) => {
+    void load(id).then((next) => {
       if (!live) return;
       // A failed quiet refresh keeps what's on screen.
       setState((prev) => (next.kind === 'error' && prev.kind === 'ready' ? prev : next));
     });
-    // Undone (or not sent): the text goes back to the reply box.
-    const text = takeDraft(id);
-    if (text) setDraft((d) => ({ text, n: (d?.n ?? 0) + 1 }));
     return () => {
       live = false;
     };
   }, [id, version]);
+
+  useEffect(() => {
+    // Undone (or not sent): the text goes back to the reply box.
+    const text = takeDraft(id);
+    if (text) setDraft((d) => ({ text, n: (d?.n ?? 0) + 1 }));
+  }, [id]);
 
   /** Show the result of an action straight away (the quiet refresh follows). */
   function show(c: Conversation, appealPatch?: Partial<Appeal>) {
@@ -673,6 +724,11 @@ function RequestDetail({ id }: { id: ID }) {
               className={s.chatScroll}
               tabIndex={0}
               aria-label="Chat messages, scrollable"
+              onScroll={(event) => {
+                const panel = event.currentTarget;
+                chatWasAtBottom.current =
+                  panel.scrollHeight - panel.scrollTop - panel.clientHeight <= 24;
+              }}
             >
               <ChatLog label="Chat with the customer">
                 {timeline(
@@ -1529,6 +1585,8 @@ function eventText(e: ChatEvent, nameOf: (agentId: ID) => string | null): string
       return 'Sent back to partner';
     case 'solved':
       return 'Solved';
+    case 'customer_solved':
+      return 'Customer marked this as solved.';
     case 'urgency':
       return null; // its own line, with the full date (see the chat)
   }

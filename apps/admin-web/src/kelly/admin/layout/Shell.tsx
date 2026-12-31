@@ -1,7 +1,7 @@
 'use client';
 
 import '@/app/kelly-admin-styles';
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Button } from '@/kelly/shared/components';
 import { Link, Outlet, useLocation, useNavigate } from '@/kelly/router';
 import { api } from '../lib/adminApi';
@@ -42,6 +42,7 @@ import {
   useRequestsVersion,
   withLocal,
 } from '../lib/store';
+import { retryAfterMs, useVisiblePoll } from '../lib/visible-poll';
 import { WorkButton } from '../components/WorkButton';
 
 import s from './AdminLayout.module.css';
@@ -120,6 +121,8 @@ export function Shell({
   const navigate = useNavigate();
   /** null = still loading (grey placeholders), "failed" = no counts. */
   const [countData, setCountData] = useState<CountData | null | 'failed'>(null);
+  const countRefreshInFlight = useRef(false);
+  const countPollFailureReported = useRef(false);
   const [, setMinute] = useState(0); // "late" follows the clock
   useEffect(() => {
     const t = window.setInterval(() => setMinute((n) => n + 1), 60_000);
@@ -133,6 +136,7 @@ export function Shell({
   // This side's requests, for the bell (worked out in lib/notifications: only your own, never the other side's).
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [notices, setNotices] = useState<Notice[]>([]);
+  const notificationFailureReported = useRef(false);
   /** The signed-in person's organisation: the partner's name, or "Ecomdy" (Ecomdy's own door only). */
   const orgName = 'Ecomdy';
   useEffect(() => {
@@ -217,33 +221,49 @@ export function Shell({
     };
   }, [version]);
 
-  useEffect(() => {
-    let live = true;
-    let reportedFailure = false;
-    const refresh = () => {
-      void api.listNotifications().then(
-        (items) => {
-          if (!live) return;
-          setNotices(items);
-          reportedFailure = false;
-        },
-        (error: unknown) => {
-          if (!live || reportedFailure) return;
-          reportedFailure = true;
-          showToast({
-            kind: 'error',
-            content: error instanceof Error ? error.message : 'Notifications could not be loaded.',
-          });
-        },
+  const refreshCountConversations = useCallback(async () => {
+    if (countRefreshInFlight.current) return 0;
+    countRefreshInFlight.current = true;
+    try {
+      const next = await api.listConversations(me);
+      setConversations(next);
+      setCountData((current) =>
+        current && current !== 'failed' ? { ...current, conversations: next } : current,
       );
-    };
-    refresh();
-    const timer = setInterval(refresh, 15_000);
-    return () => {
-      live = false;
-      clearInterval(timer);
-    };
-  }, [version]);
+      countPollFailureReported.current = false;
+      return 0;
+    } catch (error: unknown) {
+      if (!countPollFailureReported.current) {
+        showToast({
+          kind: 'error',
+          content: error instanceof Error ? error.message : 'Request counts could not be refreshed.',
+        });
+        countPollFailureReported.current = true;
+      }
+      return retryAfterMs(error);
+    } finally {
+      countRefreshInFlight.current = false;
+    }
+  }, []);
+  useVisiblePoll(refreshCountConversations, null, 5_000, false);
+
+  const refreshNotifications = useCallback(async () => {
+    try {
+      setNotices(await api.listNotifications());
+      notificationFailureReported.current = false;
+      return 0;
+    } catch (error: unknown) {
+      if (!notificationFailureReported.current) {
+        showToast({
+          kind: 'error',
+          content: error instanceof Error ? error.message : 'Notifications could not be loaded.',
+        });
+        notificationFailureReported.current = true;
+      }
+      return retryAfterMs(error);
+    }
+  }, []);
+  useVisiblePoll(refreshNotifications, version, 15_000);
 
   // The team for the user menu: same side only (a partner's own people, or Ecomdy staff). Never the other side.
   useEffect(() => {

@@ -4,6 +4,7 @@ import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { lookupCustomerAppeal } from './chat-api';
 import type { AppealDraft, ChatEngine, PickedFile, SentAppeal } from './engine';
 import s from './AppealParts.module.css';
+import p from './ChatPanel.module.css';
 
 const MAX_FILE_BYTES = 2_000_000;
 const MAX_FILES = 3;
@@ -48,12 +49,26 @@ export function AppealForm({
   itemId: number;
   accountId: string;
 }) {
-  const [accountId, setAccountId] = useState(initialAccountId);
-  const [reason, setReason] = useState('');
-  const [email, setEmail] = useState('');
-  const [files, setFiles] = useState<PickedFile[]>([]);
+  const [accountId, setAccountId] = useState(
+    () => engine.appealDrafts.get(String(itemId))?.accountId ?? initialAccountId,
+  );
+  const [reason, setReason] = useState(() => engine.appealDrafts.get(String(itemId))?.reason ?? '');
+  const [email, setEmail] = useState(() => engine.appealDrafts.get(String(itemId))?.email ?? '');
+  const [files, setFiles] = useState<PickedFile[]>(
+    () => engine.appealDrafts.get(String(itemId))?.files ?? [],
+  );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  function saveDraft(patch: Partial<AppealDraft>) {
+    const current = engine.appealDrafts.get(String(itemId)) ?? {
+      accountId,
+      reason,
+      email,
+      files,
+    };
+    engine.saveAppealDraft(itemId, { ...current, ...patch });
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -66,6 +81,7 @@ export function AppealForm({
       setError('Remove files with errors before submitting.');
       return;
     }
+    saveDraft({ accountId, reason, email, files });
     setBusy(true);
     setError(null);
     try {
@@ -104,7 +120,9 @@ export function AppealForm({
             : null;
       return { ...picked, error: message };
     });
-    setFiles((current) => [...current, ...accepted]);
+    const nextFiles = [...files, ...accepted];
+    setFiles(nextFiles);
+    saveDraft({ files: nextFiles });
   }
 
   return (
@@ -114,7 +132,11 @@ export function AppealForm({
         <input
           className={`${s.text} ${error && !accountId.trim() ? s.invalid : ''}`}
           value={accountId}
-          onChange={(event) => setAccountId(event.currentTarget.value)}
+          onChange={(event) => {
+            const value = event.currentTarget.value;
+            setAccountId(value);
+            saveDraft({ accountId: value });
+          }}
           maxLength={100}
           autoComplete="off"
         />
@@ -124,7 +146,11 @@ export function AppealForm({
         <textarea
           className={`${s.text} ${error && !reason.trim() ? s.invalid : ''}`}
           value={reason}
-          onChange={(event) => setReason(event.currentTarget.value)}
+          onChange={(event) => {
+            const value = event.currentTarget.value;
+            setReason(value);
+            saveDraft({ reason: value });
+          }}
           maxLength={4_000}
           required
         />
@@ -135,7 +161,11 @@ export function AppealForm({
           className={s.text}
           type="email"
           value={email}
-          onChange={(event) => setEmail(event.currentTarget.value)}
+          onChange={(event) => {
+            const value = event.currentTarget.value;
+            setEmail(value);
+            saveDraft({ email: value });
+          }}
           maxLength={254}
           autoComplete="email"
         />
@@ -147,16 +177,29 @@ export function AppealForm({
         {files.length > 0 && (
           <FileList
             files={files}
-            onRemove={(id) => setFiles((current) => current.filter((file) => file.id !== id))}
+            onRemove={(id) => {
+              const nextFiles = files.filter((file) => file.id !== id);
+              setFiles(nextFiles);
+              saveDraft({ files: nextFiles });
+            }}
           />
         )}
       </div>
-      {error && <p className={s.error} role="alert">{error}</p>}
-      <div>
-        <button className={s.add} type="submit" disabled={busy}>
+      {error && (
+        <p className={s.error} role="alert">
+          {error}
+        </p>
+      )}
+      <div className={p.replies}>
+        <button className={p.replyPrimary} type="submit" disabled={busy}>
           {busy ? 'Sending…' : 'Send appeal'}
         </button>
-        <button className={s.add} type="button" onClick={() => engine.cancelAppeal(itemId)} disabled={busy}>
+        <button
+          className={p.replySecondary}
+          type="button"
+          onClick={() => engine.cancelAppeal(itemId)}
+          disabled={busy}
+        >
           Cancel
         </button>
       </div>

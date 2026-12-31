@@ -10,6 +10,94 @@ import { DomainError } from '../../shared/errors';
 import { scopeOf, type Principal } from '../../shared/scope';
 import type { BotAnswerRepository } from './domain';
 
+const MINIMUM_MATCH_SCORE = 0.65;
+const MINIMUM_CANDIDATE_COVERAGE = 0.75;
+const IGNORED_WORDS = new Set([
+  'a',
+  'an',
+  'and',
+  'are',
+  'be',
+  'been',
+  'being',
+  'can',
+  'could',
+  'do',
+  'does',
+  'did',
+  'for',
+  'from',
+  'had',
+  'has',
+  'have',
+  'how',
+  'i',
+  'in',
+  'is',
+  'it',
+  'me',
+  'my',
+  'of',
+  'on',
+  'or',
+  'our',
+  'please',
+  'the',
+  'this',
+  'to',
+  'was',
+  'we',
+  'were',
+  'what',
+  'when',
+  'where',
+  'which',
+  'why',
+  'would',
+  'you',
+  'your',
+]);
+const WORD_VARIANTS: Record<string, string> = {
+  accounts: 'account',
+  blocked: 'block',
+  blocks: 'block',
+  blocking: 'block',
+  suspended: 'block',
+  suspending: 'block',
+  suspension: 'block',
+  suspend: 'block',
+};
+
+function normalizeTokens(value: string): string[] {
+  return value
+    .normalize('NFKD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter((token) => token.length > 0 && !IGNORED_WORDS.has(token))
+    .map((token) => WORD_VARIANTS[token] ?? token);
+}
+
+function scoreMatch(query: string[], candidate: string[]): number {
+  const queryWords = new Set(query);
+  const candidateWords = new Set(candidate);
+  if (queryWords.size === 0 || candidateWords.size === 0) return 0;
+
+  let sharedWords = 0;
+  for (const word of queryWords) {
+    if (candidateWords.has(word)) sharedWords += 1;
+  }
+  if (sharedWords === 1 && queryWords.size === 1 && candidateWords.size === 1) return 1;
+  if (
+    sharedWords < 2 ||
+    sharedWords / candidateWords.size < MINIMUM_CANDIDATE_COVERAGE
+  )
+    return 0;
+  return (2 * sharedWords) / (queryWords.size + candidateWords.size);
+}
+
 export function createBotAnswersService(repository: BotAnswerRepository, now: () => Date = () => new Date()) {
   const toDto = (record: Awaited<ReturnType<BotAnswerRepository['create']>>) => ({
     id: record._id.toHexString(),
@@ -28,23 +116,19 @@ export function createBotAnswersService(repository: BotAnswerRepository, now: ()
   });
   return {
     async matchPublic(question: string) {
-      const normalize = (value: string) =>
-        value
-          .normalize('NFKD')
-          .replace(/\p{Diacritic}/gu, '')
-          .toLowerCase()
-          .replace(/[^\p{L}\p{N}]+/gu, ' ')
-          .trim();
-      const query = normalize(question);
-      if (!query) return null;
+      const query = normalizeTokens(question);
+      if (query.length === 0) return null;
       const candidates = await repository.listPublicActive();
       const matches = candidates
-        .flatMap((record) =>
-          [record.question, ...record.alsoMatches]
-            .map(normalize)
-            .filter((keyword) => keyword.length >= 3 && query.includes(keyword))
-            .map((keyword) => ({ record, score: keyword.length })),
-        )
+        .map((record) => ({
+          record,
+          score: Math.max(
+            ...[record.question, ...record.alsoMatches].map((candidate) =>
+              scoreMatch(query, normalizeTokens(candidate)),
+            ),
+          ),
+        }))
+        .filter((match) => match.score >= MINIMUM_MATCH_SCORE)
         .sort((left, right) => right.score - left.score);
       const match = matches[0]?.record;
       if (!match) return null;

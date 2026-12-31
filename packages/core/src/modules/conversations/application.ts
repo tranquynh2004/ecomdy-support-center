@@ -64,6 +64,7 @@ function mapSummary(doc: ConversationDoc, searchText = ''): StaffConversationSum
     entry: doc.entry,
     issueType: doc.issueType,
     status: doc.status,
+    customerResolvedAt: doc.customerResolvedAt?.toISOString() ?? null,
     urgency: doc.urgency ?? 'NORMAL',
     replyTimeHours:
       doc.replyTimeHours ??
@@ -103,7 +104,10 @@ function mapCustomerSummary(doc: ConversationDoc): CustomerChatSummary {
   return {
     id: doc._id.toHexString(),
     title: doc.title ?? '',
-    status: doc.status,
+    status:
+      doc.status === 'SOLVED' || doc.status === 'CLOSED'
+        ? doc.status
+        : 'OPEN',
     updatedAt: doc.updatedAt.toISOString(),
   };
 }
@@ -201,10 +205,10 @@ export function createConversationsService(repository: ConversationRepository) {
       messages: messages
         .filter((message) => message.visibility !== 'INTERNAL')
         .map((message) => ({
-        id: message._id.toHexString(),
-        from: message.from,
-        text: message.text,
-        sentAt: message.sentAt.toISOString(),
+          id: message._id.toHexString(),
+          from: message.from === 'CUSTOMER' ? 'CUSTOMER' : 'BOT',
+          text: message.text,
+          sentAt: message.sentAt.toISOString(),
         })),
       rating: doc.customerRating
         ? {
@@ -226,6 +230,27 @@ export function createConversationsService(repository: ConversationRepository) {
     async listCustomer(tokenHash: string, query: CustomerConversationQuery) {
       const docs = await repository.listCustomer(tokenHash, query);
       return cursorPage(docs, query.limit, mapCustomerSummary);
+    },
+
+    async hideCustomerConversation(
+      tokenHash: string,
+      id: string,
+      requestId?: string,
+    ): Promise<void> {
+      const parsedId = objectIdSchema.safeParse(id);
+      if (!parsedId.success) throw new DomainError('NOT_FOUND', 'Conversation not found.');
+      await repository.hideCustomerConversation(
+        tokenHash,
+        new ObjectId(parsedId.data),
+        requestId,
+      );
+    },
+
+    async hideAllCustomerConversations(
+      tokenHash: string,
+      requestId?: string,
+    ): Promise<void> {
+      await repository.hideAllCustomerConversations(tokenHash, requestId);
     },
 
     async getCustomer(tokenHash: string, id: string): Promise<CustomerChatDetail> {

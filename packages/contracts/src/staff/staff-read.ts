@@ -188,6 +188,7 @@ export const staffConversationSummarySchema = z.object({
   status: conversationStatusSchema,
   assigneeId: objectIdSchema.nullable(),
   appealId: objectIdSchema.nullable(),
+  customerResolvedAt: z.iso.datetime().nullable().optional(),
   searchText: z.string().default(''),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),

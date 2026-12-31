@@ -42,6 +42,17 @@ export const conversationIndexes: readonly IndexSpec[] = [
   },
 ];
 
+export const customerHistoryIndexes: readonly IndexSpec[] = [
+  {
+    collection: CONVERSATIONS,
+    keys: { customerTokenHash: 1, customerHiddenAt: 1, updatedAt: -1, _id: -1 },
+    options: {
+      name: 'customer_token_hidden_updated',
+      partialFilterExpression: { customerTokenHash: { $type: 'string' } },
+    },
+  },
+];
+
 export const conversationWriteIndexes: readonly IndexSpec[] = [
   {
     collection: CONVERSATIONS,

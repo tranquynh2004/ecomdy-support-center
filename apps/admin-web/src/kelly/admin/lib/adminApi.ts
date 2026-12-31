@@ -145,6 +145,7 @@ function toConversation(raw: StaffConversationDetail | StaffConversationSummary)
     entry: raw.entry === 'PRODUCT_CHAT' ? 'product_chat' : 'website',
     issueType: raw.issueType ? issueTypes[raw.issueType] : null,
     status: statuses[raw.status],
+    customerResolvedAt: raw.customerResolvedAt ?? null,
     urgency: urgencyTypes[raw.urgency],
     replyTimeHours: raw.replyTimeHours,
     assigneeId: raw.assigneeId,
