@@ -1,8 +1,4 @@
-import type {
-  PaginationQuery,
-  StaffBotAnswerInput,
-  StaffBotAnswerPatch,
-} from '@ecomdy/contracts';
+import type { PaginationQuery, StaffBotAnswerInput, StaffBotAnswerPatch } from '@ecomdy/contracts';
 import { ObjectId } from 'mongodb';
 import { can } from '../identity';
 import { cursorPage } from '../../shared/cursor';
@@ -90,15 +86,14 @@ function scoreMatch(query: string[], candidate: string[]): number {
     if (candidateWords.has(word)) sharedWords += 1;
   }
   if (sharedWords === 1 && queryWords.size === 1 && candidateWords.size === 1) return 1;
-  if (
-    sharedWords < 2 ||
-    sharedWords / candidateWords.size < MINIMUM_CANDIDATE_COVERAGE
-  )
-    return 0;
+  if (sharedWords < 2 || sharedWords / candidateWords.size < MINIMUM_CANDIDATE_COVERAGE) return 0;
   return (2 * sharedWords) / (queryWords.size + candidateWords.size);
 }
 
-export function createBotAnswersService(repository: BotAnswerRepository, now: () => Date = () => new Date()) {
+export function createBotAnswersService(
+  repository: BotAnswerRepository,
+  now: () => Date = () => new Date(),
+) {
   const toDto = (record: Awaited<ReturnType<BotAnswerRepository['create']>>) => ({
     id: record._id.toHexString(),
     question: record.question,
@@ -158,34 +153,31 @@ export function createBotAnswersService(repository: BotAnswerRepository, now: ()
       const records = await repository.list(scope, query);
       return cursorPage(records, query.limit, toDto);
     },
-    async create(
-      principal: Principal,
-      input: StaffBotAnswerInput,
-      requestId?: string,
-    ) {
+    async create(principal: Principal, input: StaffBotAnswerInput, requestId?: string) {
       const scope = scopeOf(principal);
-      if (principal.type !== 'STAFF' || !can(principal, 'CREATE', {
-        kind: 'bot-answer',
-        partnerId: scope.partnerId,
-        technical: input.technical,
-        active: true,
-      }))
+      if (
+        principal.type !== 'STAFF' ||
+        !can(principal, 'CREATE', {
+          kind: 'bot-answer',
+          partnerId: scope.partnerId,
+          technical: input.technical,
+          active: true,
+        })
+      )
         throw new DomainError('FORBIDDEN', 'Not allowed to create bot answers.');
       return toDto(await repository.create(scope, input, principal.agentId, requestId));
     },
-    async update(
-      principal: Principal,
-      id: string,
-      patch: StaffBotAnswerPatch,
-      requestId?: string,
-    ) {
+    async update(principal: Principal, id: string, patch: StaffBotAnswerPatch, requestId?: string) {
       const scope = scopeOf(principal);
-      if (principal.type !== 'STAFF' || !can(principal, 'UPDATE', {
-        kind: 'bot-answer',
-        partnerId: scope.partnerId,
-        technical: patch.technical ?? false,
-        active: patch.active ?? false,
-      }))
+      if (
+        principal.type !== 'STAFF' ||
+        !can(principal, 'UPDATE', {
+          kind: 'bot-answer',
+          partnerId: scope.partnerId,
+          technical: patch.technical ?? false,
+          active: patch.active ?? false,
+        })
+      )
         throw new DomainError('FORBIDDEN', 'Not allowed to update bot answers.');
       return toDto(
         await repository.update(scope, new ObjectId(id), patch, principal.agentId, requestId),
@@ -193,12 +185,15 @@ export function createBotAnswersService(repository: BotAnswerRepository, now: ()
     },
     async delete(principal: Principal, id: string, requestId?: string) {
       const scope = scopeOf(principal);
-      if (principal.type !== 'STAFF' || !can(principal, 'DELETE', {
-        kind: 'bot-answer',
-        partnerId: scope.partnerId,
-        technical: false,
-        active: false,
-      }))
+      if (
+        principal.type !== 'STAFF' ||
+        !can(principal, 'DELETE', {
+          kind: 'bot-answer',
+          partnerId: scope.partnerId,
+          technical: false,
+          active: false,
+        })
+      )
         throw new DomainError('FORBIDDEN', 'Not allowed to delete bot answers.');
       await repository.delete(scope, new ObjectId(id), principal.agentId, requestId);
     },

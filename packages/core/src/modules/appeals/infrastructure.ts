@@ -1,10 +1,9 @@
-import {
-  ACCOUNT_BLOCKS,
-  APPEALS,
-  type AccountBlockDoc,
-  type AppealDoc,
-} from '@ecomdy/database';
-import type { CustomerAppealInput, StaffAppealsQuery, StaffAppealDecision } from '@ecomdy/contracts';
+import { ACCOUNT_BLOCKS, APPEALS, type AccountBlockDoc, type AppealDoc } from '@ecomdy/database';
+import type {
+  CustomerAppealInput,
+  StaffAppealsQuery,
+  StaffAppealDecision,
+} from '@ecomdy/contracts';
 import { MongoServerError, ObjectId, type Db, type Filter, type MongoClient } from 'mongodb';
 import { decodeUpdatedCursor } from '../../shared/cursor';
 import { DomainError } from '../../shared/errors';
@@ -34,13 +33,13 @@ function record(appeal: AppealDoc, block: AccountBlockDoc): AppealRecord {
 function cleanProof(input: CustomerAppealInput['proof']): AppealDoc['proof'] {
   return input.map((file) => {
     const bytes = Buffer.from(file.contentBase64, 'base64');
-    const isPdf = file.mimeType === 'application/pdf' && bytes.subarray(0, 5).toString() === '%PDF-';
+    const isPdf =
+      file.mimeType === 'application/pdf' && bytes.subarray(0, 5).toString() === '%PDF-';
     const isPng =
       file.mimeType === 'image/png' &&
       bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
     const isJpeg =
-      file.mimeType === 'image/jpeg' &&
-      bytes.subarray(0, 3).equals(Buffer.from([255, 216, 255]));
+      file.mimeType === 'image/jpeg' && bytes.subarray(0, 3).equals(Buffer.from([255, 216, 255]));
     if (
       bytes.length !== file.sizeBytes ||
       bytes.toString('base64') !== file.contentBase64 ||
@@ -81,7 +80,10 @@ export function createMongoAppealRepository(deps: {
   return {
     async lookup(accountId) {
       const normalized = accountId.trim().toUpperCase();
-      const block = await blocks.findOne({ accountId: normalized }, { sort: { blockedAt: -1, _id: -1 } });
+      const block = await blocks.findOne(
+        { accountId: normalized },
+        { sort: { blockedAt: -1, _id: -1 } },
+      );
       if (!block) return 'not_found';
       if (await appeals.findOne({ blockId: block._id }, { projection: { _id: 1 } }))
         return 'already_appealed';
@@ -116,7 +118,9 @@ export function createMongoAppealRepository(deps: {
         .toArray();
       const result: AppealRecord[] = [];
       for (const appeal of docs) {
-        const block = await blocks.findOne({ $and: [blockScopeFilter(scope), { _id: appeal.blockId }] });
+        const block = await blocks.findOne({
+          $and: [blockScopeFilter(scope), { _id: appeal.blockId }],
+        });
         if (block) result.push(record(appeal, block));
       }
       return result;
@@ -194,22 +198,31 @@ export function createMongoAppealRepository(deps: {
             return;
           }
           if (current.status !== 'SENT' && current.status !== 'IN_REVIEW')
-            throw new DomainError('INVALID_STATE_TRANSITION', 'This appeal has already been decided.');
+            throw new DomainError(
+              'INVALID_STATE_TRANSITION',
+              'This appeal has already been decided.',
+            );
           const decisionReason = decision.unblock ? null : decision.reason.trim();
           const now = deps.now();
           const result = await appeals.updateOne(
             {
-              $and: [
-                scopeFilter(scope),
-                { _id: id, status: { $in: ['SENT', 'IN_REVIEW'] } },
-              ],
+              $and: [scopeFilter(scope), { _id: id, status: { $in: ['SENT', 'IN_REVIEW'] } }],
             },
             { $set: { status, decisionReason, decidedBy: new ObjectId(actorId), decidedAt: now } },
             { session },
           );
           if (result.modifiedCount !== 1)
-            throw new DomainError('INVALID_STATE_TRANSITION', 'This appeal changed before the decision was saved.');
-          updated = { ...current, status, decisionReason, decidedBy: new ObjectId(actorId), decidedAt: now };
+            throw new DomainError(
+              'INVALID_STATE_TRANSITION',
+              'This appeal changed before the decision was saved.',
+            );
+          updated = {
+            ...current,
+            status,
+            decisionReason,
+            decidedBy: new ObjectId(actorId),
+            decidedAt: now,
+          };
           await deps.audit.record(
             {
               actor: { type: 'STAFF', id: actorId },

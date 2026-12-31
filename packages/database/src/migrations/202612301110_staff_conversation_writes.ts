@@ -12,7 +12,10 @@ export const staffConversationWrites: Migration = {
   description: 'Add staff conversation mutation indexes and urgency to Kelly-seeded conversations.',
   async up(db) {
     await db.collection(CONVERSATIONS).updateMany(
-      { seedKey: /^kelly:/, $or: [{ urgency: { $exists: false } }, { replyTimeHours: { $exists: false } }] },
+      {
+        seedKey: /^kelly:/,
+        $or: [{ urgency: { $exists: false } }, { replyTimeHours: { $exists: false } }],
+      },
       [
         {
           $set: {
@@ -49,10 +52,7 @@ export const staffConversationWrites: Migration = {
     await db.collection(STAFF_USERS).updateOne(
       {
         _id: new ObjectId(
-          createHash('sha256')
-            .update('staff-user:admin@ecomdy.local')
-            .digest('hex')
-            .slice(0, 24),
+          createHash('sha256').update('staff-user:admin@ecomdy.local').digest('hex').slice(0, 24),
         ),
       },
       { $set: { displayName: 'Linh' } },
@@ -60,10 +60,7 @@ export const staffConversationWrites: Migration = {
     await db.collection(STAFF_USERS).updateOne(
       {
         _id: new ObjectId(
-          createHash('sha256')
-            .update('staff-user:agent@ecomdy.local')
-            .digest('hex')
-            .slice(0, 24),
+          createHash('sha256').update('staff-user:agent@ecomdy.local').digest('hex').slice(0, 24),
         ),
       },
       { $set: { displayName: 'Minh' } },
@@ -71,9 +68,7 @@ export const staffConversationWrites: Migration = {
     const legacyAssignees = ['a-linh', 'a-minh', 'a-mai', 'a-tuan', 'a-vy', 'a-hoa'];
     const legacyIds = legacyAssignees.map((legacyId) => ({
       legacyId,
-      id: new ObjectId(
-        createHash('sha256').update(`agent:${legacyId}`).digest('hex').slice(0, 24),
-      ),
+      id: new ObjectId(createHash('sha256').update(`agent:${legacyId}`).digest('hex').slice(0, 24)),
     }));
     const adminId = new ObjectId(
       createHash('sha256').update('staff-user:admin@ecomdy.local').digest('hex').slice(0, 24),
@@ -86,13 +81,18 @@ export const staffConversationWrites: Migration = {
       then: legacyId === 'a-linh' ? adminId : agentId,
     }));
     await db.collection(CONVERSATIONS).updateMany(
-      { seedKey: /^kelly:/, handledBy: 'ECOMDY', assigneeId: { $in: legacyIds.map(({ id }) => id) } },
+      {
+        seedKey: /^kelly:/,
+        handledBy: 'ECOMDY',
+        assigneeId: { $in: legacyIds.map(({ id }) => id) },
+      },
       [{ $set: { assigneeId: { $switch: { branches, default: '$assigneeId' } } } }],
     );
-    await db.collection(CONVERSATIONS).updateMany(
-      { seedKey: /^kelly:/, handledBy: 'ECOMDY', assigneeId: null },
-      [{ $set: { assigneeId: agentId } }],
-    );
+    await db
+      .collection(CONVERSATIONS)
+      .updateMany({ seedKey: /^kelly:/, handledBy: 'ECOMDY', assigneeId: null }, [
+        { $set: { assigneeId: agentId } },
+      ]);
     const productNames = [
       ['p-wl', 'White Label'],
       ['p-tta', 'Ads account'],

@@ -140,9 +140,9 @@ export async function seedAdmin(db: Db): Promise<{
       productIds: source.customer.productIds.map((id) => stableObjectId('product', id)),
     },
     productId: source.productId ? stableObjectId('product', source.productId) : null,
-    productName: source.productId ? productNames[source.productId] ?? null : null,
+    productName: source.productId ? (productNames[source.productId] ?? null) : null,
     partnerId: source.partnerId ? stableObjectId('partner', source.partnerId) : null,
-    partnerName: source.partnerId ? partnerNames[source.partnerId] ?? null : null,
+    partnerName: source.partnerId ? (partnerNames[source.partnerId] ?? null) : null,
     handledBy: handledByValues[source.handledBy],
     urgency:
       source.issueType === 'payment' || source.issueType === 'account_blocked'
@@ -292,18 +292,17 @@ export async function seedAdmin(db: Db): Promise<{
     accountBlocksCount,
     appealsCount,
     staffUsers,
-  ] =
-    await Promise.all([
-      insertMissing(db.collection<ConversationDoc>(CONVERSATIONS), conversations),
-      insertMissing(db.collection<MessageDoc>(MESSAGES), messages),
-      insertMissing(db.collection<SavedReplyDoc>(SAVED_REPLIES), savedReplies),
-      insertMissing(db.collection<BotAnswerDoc>(BOT_ANSWERS), botAnswers),
-      insertMissing(db.collection<UrgencyRuleDoc>(URGENCY_RULES), urgencyRules),
-      insertMissing(db.collection<TeamSettingsDoc>(TEAM_SETTINGS), teamSettings),
-      insertMissing(db.collection<AccountBlockDoc>(ACCOUNT_BLOCKS), accountBlocks),
-      insertMissing(db.collection<AppealDoc>(APPEALS), appeals),
-      seedStaffUsers(db),
-    ]);
+  ] = await Promise.all([
+    insertMissing(db.collection<ConversationDoc>(CONVERSATIONS), conversations),
+    insertMissing(db.collection<MessageDoc>(MESSAGES), messages),
+    insertMissing(db.collection<SavedReplyDoc>(SAVED_REPLIES), savedReplies),
+    insertMissing(db.collection<BotAnswerDoc>(BOT_ANSWERS), botAnswers),
+    insertMissing(db.collection<UrgencyRuleDoc>(URGENCY_RULES), urgencyRules),
+    insertMissing(db.collection<TeamSettingsDoc>(TEAM_SETTINGS), teamSettings),
+    insertMissing(db.collection<AccountBlockDoc>(ACCOUNT_BLOCKS), accountBlocks),
+    insertMissing(db.collection<AppealDoc>(APPEALS), appeals),
+    seedStaffUsers(db),
+  ]);
   return {
     conversations: conversationCount,
     messages: messageCount,

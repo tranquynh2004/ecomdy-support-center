@@ -90,7 +90,10 @@ function rulesOf(scope: RuleScope): UrgencyRule[] {
 }
 
 export function replaceRules(scope: RuleScope, rules: UrgencyRule[]): void {
-  rulesByScope.set(scope, rules.map((rule) => ({ ...rule, examples: [...(rule.examples ?? [])] })));
+  rulesByScope.set(
+    scope,
+    rules.map((rule) => ({ ...rule, examples: [...(rule.examples ?? [])] })),
+  );
 }
 
 /** This side's rules: Urgent first, then by category, then A–Z. */
@@ -207,7 +210,10 @@ export const urgencyRules = {
   /** Requests linked to it fall back to "Other" (or Normal 4h if that's gone too). */
   async remove(scope: RuleScope, id: ID): Promise<void> {
     await api.deleteUrgencyRule(id);
-    rulesByScope.set(scope, rulesOf(scope).filter((rule) => rule.id !== id));
+    rulesByScope.set(
+      scope,
+      rulesOf(scope).filter((rule) => rule.id !== id),
+    );
     changed();
   },
 };

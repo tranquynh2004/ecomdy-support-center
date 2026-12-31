@@ -112,12 +112,11 @@ export function AppealForm({
     const available = Math.max(0, MAX_FILES - files.length);
     const accepted = next.slice(0, available).map((picked) => {
       const file = picked.file;
-      const message =
-        !ALLOWED_TYPES.has(file.type)
-          ? 'Use a PDF, JPG, or PNG file.'
-          : file.size > MAX_FILE_BYTES
-            ? 'Each file must be 2 MB or smaller.'
-            : null;
+      const message = !ALLOWED_TYPES.has(file.type)
+        ? 'Use a PDF, JPG, or PNG file.'
+        : file.size > MAX_FILE_BYTES
+          ? 'Each file must be 2 MB or smaller.'
+          : null;
       return { ...picked, error: message };
     });
     const nextFiles = [...files, ...accepted];

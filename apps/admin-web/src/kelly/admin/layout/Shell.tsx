@@ -236,7 +236,8 @@ export function Shell({
       if (!countPollFailureReported.current) {
         showToast({
           kind: 'error',
-          content: error instanceof Error ? error.message : 'Request counts could not be refreshed.',
+          content:
+            error instanceof Error ? error.message : 'Request counts could not be refreshed.',
         });
         countPollFailureReported.current = true;
       }
@@ -532,7 +533,9 @@ export function Shell({
                     showToast({
                       kind: 'error',
                       content:
-                        error instanceof Error ? error.message : 'Notification could not be marked read.',
+                        error instanceof Error
+                          ? error.message
+                          : 'Notification could not be marked read.',
                     }),
                   );
                   const c = conversations.find((x) => x.id === n.requestId);

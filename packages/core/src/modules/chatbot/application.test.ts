@@ -45,8 +45,9 @@ function repository(records: BotAnswerRecord[], recordPublicUse = vi.fn()): BotA
 describe('public chatbot matching', () => {
   it('matches normalized public keywords and counts the answer use', async () => {
     const recordUse = vi.fn(async () => {});
-    const service = createBotAnswersService(repository([record], recordUse), () =>
-      new Date('2026-12-31T00:00:00Z'),
+    const service = createBotAnswersService(
+      repository([record], recordUse),
+      () => new Date('2026-12-31T00:00:00Z'),
     );
 
     await expect(service.matchPublic('I have the wrong time-zone')).resolves.toEqual({
@@ -81,9 +82,9 @@ describe('public chatbot matching', () => {
   it('matches suspended as a source-backed blocked-account synonym', async () => {
     const service = createBotAnswersService(repository([blockedAccountRecord]));
 
-    await expect(
-      service.matchPublic('Ad account suspended with no reason'),
-    ).resolves.toMatchObject({ answer: blockedAccountRecord.answer });
+    await expect(service.matchPublic('Ad account suspended with no reason')).resolves.toMatchObject(
+      { answer: blockedAccountRecord.answer },
+    );
   });
 
   it('does not answer an under-specified phrase below the match threshold', async () => {

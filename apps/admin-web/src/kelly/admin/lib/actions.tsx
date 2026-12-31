@@ -217,9 +217,7 @@ export function setUrgency(cs: Conversation[], to: Urgency): void {
       undo: () => {
         unlog();
         back();
-        void save
-          .then(() => api.changeUrgency(me, c.id, before))
-          .catch(showError);
+        void save.then(() => api.changeUrgency(me, c.id, before)).catch(showError);
       },
     };
   });

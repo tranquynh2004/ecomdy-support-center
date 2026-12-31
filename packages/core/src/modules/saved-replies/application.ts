@@ -1,7 +1,4 @@
-import type {
-  PaginationQuery,
-  StaffSavedReplyInput,
-} from '@ecomdy/contracts';
+import type { PaginationQuery, StaffSavedReplyInput } from '@ecomdy/contracts';
 import { ObjectId } from 'mongodb';
 import { can } from '../identity';
 import { cursorPage } from '../../shared/cursor';

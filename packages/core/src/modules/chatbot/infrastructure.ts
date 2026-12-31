@@ -1,9 +1,5 @@
 import { BOT_ANSWERS, type BotAnswerDoc } from '@ecomdy/database';
-import type {
-  PaginationQuery,
-  StaffBotAnswerInput,
-  StaffBotAnswerPatch,
-} from '@ecomdy/contracts';
+import type { PaginationQuery, StaffBotAnswerInput, StaffBotAnswerPatch } from '@ecomdy/contracts';
 import type { ClientSession, Db, Filter, MongoClient } from 'mongodb';
 import { ObjectId } from 'mongodb';
 import { withTransaction } from '../../shared/transaction';
@@ -153,9 +149,7 @@ export function createMongoBotAnswerRepository(deps: {
             : {}),
           ...(fromConversationId !== undefined
             ? {
-                fromConversationId: fromConversationId
-                  ? new ObjectId(fromConversationId)
-                  : null,
+                fromConversationId: fromConversationId ? new ObjectId(fromConversationId) : null,
               }
             : {}),
           updatedAt: deps.now(),
@@ -165,8 +159,7 @@ export function createMongoBotAnswerRepository(deps: {
           { $set: set },
           { session },
         );
-        if (result.matchedCount !== 1)
-          throw new DomainError('NOT_FOUND', 'Bot answer not found.');
+        if (result.matchedCount !== 1) throw new DomainError('NOT_FOUND', 'Bot answer not found.');
         const updated = await collection.findOne({ _id: id }, { session });
         if (!updated) throw new DomainError('INTERNAL_ERROR', 'Updated bot answer was not found.');
         await recordMutation(session, 'updated', id, scope, actorId, requestId);
@@ -179,8 +172,7 @@ export function createMongoBotAnswerRepository(deps: {
           { $and: [ownScopeFilter(scope), { _id: id }] },
           { session },
         );
-        if (result.deletedCount !== 1)
-          throw new DomainError('NOT_FOUND', 'Bot answer not found.');
+        if (result.deletedCount !== 1) throw new DomainError('NOT_FOUND', 'Bot answer not found.');
         await recordMutation(session, 'deleted', id, scope, actorId, requestId);
       });
     },

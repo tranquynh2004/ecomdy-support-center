@@ -87,11 +87,7 @@ const TZ = 'Asia/Ho_Chi_Minh';
  * This week, Monday → Sunday, each with its real counts (up to now) + the new-request extras (Monday → today only).
  * No solved extras: the Solved bars add up to the "Solved this week" card (same rows, same solved times).
  */
-function thisWeek(
-  newTimes: string[],
-  solvedTimesList: string[],
-  now: Date,
-): ChartDay[] {
+function thisWeek(newTimes: string[], solvedTimesList: string[], now: Date): ChartDay[] {
   const monday = startOfWeek(now).getTime();
   const todayStart = endOfToday(now).getTime() - DAY;
   const nowIso = now.toISOString();
@@ -154,7 +150,9 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
     api.listReplyTimeTargets(viewer),
   ]);
   const conversations = [
-    ...new Map([...raw, ...appealConversations].map((conversation) => [conversation.id, conversation])).values(),
+    ...new Map(
+      [...raw, ...appealConversations].map((conversation) => [conversation.id, conversation]),
+    ).values(),
   ];
   const appeals = await appealsFor(conversations);
   const data = { team, products, targets, appeals };

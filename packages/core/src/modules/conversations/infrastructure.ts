@@ -103,7 +103,10 @@ export function createMongoConversationRepository(deps: {
 
       if (mutation.type === 'REPLY') {
         if (current.status === 'SOLVED' || current.status === 'CLOSED')
-          throw new DomainError('INVALID_STATE_TRANSITION', 'This conversation is already resolved.');
+          throw new DomainError(
+            'INVALID_STATE_TRANSITION',
+            'This conversation is already resolved.',
+          );
         message = {
           _id: new ObjectId(),
           seedKey: `runtime:${new ObjectId().toHexString()}`,
@@ -114,16 +117,18 @@ export function createMongoConversationRepository(deps: {
           agentId: actorId,
           visibility: 'PUBLIC',
           authorSide: scope.side,
-          authorPartnerId: scope.side === 'PARTNER' && scope.partnerId
-            ? new ObjectId(scope.partnerId)
-            : null,
+          authorPartnerId:
+            scope.side === 'PARTNER' && scope.partnerId ? new ObjectId(scope.partnerId) : null,
         };
         set.status = mutation.solve ? 'SOLVED' : 'TEAM_REPLIED';
         if (mutation.solve) set.resolvedFromStatus = current.status;
         else unset.resolvedFromStatus = '';
       } else if (mutation.type === 'REQUEST_INFO') {
         if (current.status === 'SOLVED' || current.status === 'CLOSED')
-          throw new DomainError('INVALID_STATE_TRANSITION', 'This conversation is already resolved.');
+          throw new DomainError(
+            'INVALID_STATE_TRANSITION',
+            'This conversation is already resolved.',
+          );
         message = {
           _id: new ObjectId(),
           seedKey: `runtime:${new ObjectId().toHexString()}`,
@@ -134,9 +139,8 @@ export function createMongoConversationRepository(deps: {
           agentId: actorId,
           visibility: 'PUBLIC',
           authorSide: scope.side,
-          authorPartnerId: scope.side === 'PARTNER' && scope.partnerId
-            ? new ObjectId(scope.partnerId)
-            : null,
+          authorPartnerId:
+            scope.side === 'PARTNER' && scope.partnerId ? new ObjectId(scope.partnerId) : null,
         };
         set.status = 'WAITING_FOR_CUSTOMER';
       } else if (mutation.type === 'ADD_NOTE') {
@@ -150,13 +154,15 @@ export function createMongoConversationRepository(deps: {
           agentId: actorId,
           visibility: 'INTERNAL',
           authorSide: scope.side,
-          authorPartnerId: scope.side === 'PARTNER' && scope.partnerId
-            ? new ObjectId(scope.partnerId)
-            : null,
+          authorPartnerId:
+            scope.side === 'PARTNER' && scope.partnerId ? new ObjectId(scope.partnerId) : null,
         };
       } else if (mutation.type === 'ASSIGN') {
         if (current.status === 'SOLVED' || current.status === 'CLOSED')
-          throw new DomainError('INVALID_STATE_TRANSITION', 'This conversation is already resolved.');
+          throw new DomainError(
+            'INVALID_STATE_TRANSITION',
+            'This conversation is already resolved.',
+          );
         let assigneeId: ObjectId | null = null;
         if (mutation.assigneeId) {
           assigneeId = new ObjectId(mutation.assigneeId);
@@ -173,15 +179,25 @@ export function createMongoConversationRepository(deps: {
         set.assigneeId = assigneeId;
       } else if (mutation.type === 'CHANGE_URGENCY') {
         if (current.status === 'SOLVED' || current.status === 'CLOSED')
-          throw new DomainError('INVALID_STATE_TRANSITION', 'This conversation is already resolved.');
+          throw new DomainError(
+            'INVALID_STATE_TRANSITION',
+            'This conversation is already resolved.',
+          );
         set.urgency = mutation.urgency;
         set.replyTimeHours =
           mutation.urgency === 'URGENT' ? 1 : mutation.urgency === 'LOW' ? 24 : 4;
       } else if (mutation.type === 'ESCALATE') {
         if (scope.side !== 'PARTNER' || current.partnerId?.toHexString() !== scope.partnerId)
           throw new DomainError('FORBIDDEN', 'Only the owning partner can escalate this request.');
-        if (current.handledBy !== 'PARTNER' || current.status === 'SOLVED' || current.status === 'CLOSED')
-          throw new DomainError('INVALID_STATE_TRANSITION', 'This conversation cannot be escalated.');
+        if (
+          current.handledBy !== 'PARTNER' ||
+          current.status === 'SOLVED' ||
+          current.status === 'CLOSED'
+        )
+          throw new DomainError(
+            'INVALID_STATE_TRANSITION',
+            'This conversation cannot be escalated.',
+          );
         set.handledBy = 'ECOMDY';
         set.escalation = { state: 'ESCALATED', note: mutation.note, agentId: actorId, at: now };
         set.assigneeId = null;
@@ -191,25 +207,37 @@ export function createMongoConversationRepository(deps: {
         if (scope.side !== 'ECOMDY' || !current.partnerId)
           throw new DomainError('FORBIDDEN', 'Only Ecomdy can send a partner request back.');
         if (current.handledBy !== 'ECOMDY' || current.escalation?.state !== 'ESCALATED')
-          throw new DomainError('INVALID_STATE_TRANSITION', 'This conversation is not escalated to Ecomdy.');
+          throw new DomainError(
+            'INVALID_STATE_TRANSITION',
+            'This conversation is not escalated to Ecomdy.',
+          );
         set.handledBy = 'PARTNER';
         set.escalation = { state: 'SENT_BACK', note: mutation.note, agentId: actorId, at: now };
         set.assigneeId = null;
       } else {
         if (mutation.type === 'UNDO_RESOLVE') {
           if (current.status !== 'SOLVED' || !current.resolvedFromStatus)
-            throw new DomainError('INVALID_STATE_TRANSITION', 'This resolution can no longer be undone.');
+            throw new DomainError(
+              'INVALID_STATE_TRANSITION',
+              'This resolution can no longer be undone.',
+            );
           set.status = current.resolvedFromStatus;
           unset.resolvedFromStatus = '';
         } else {
           if (current.status === 'SOLVED' || current.status === 'CLOSED')
-            throw new DomainError('INVALID_STATE_TRANSITION', 'This conversation is already resolved.');
+            throw new DomainError(
+              'INVALID_STATE_TRANSITION',
+              'This conversation is already resolved.',
+            );
           const hasReply = await messages.findOne(
             { conversationId, from: 'TEAM', visibility: { $ne: 'INTERNAL' } },
             { session, projection: { _id: 1 } },
           );
           if (!hasReply)
-            throw new DomainError('INVALID_STATE_TRANSITION', 'Reply to the customer before resolving.');
+            throw new DomainError(
+              'INVALID_STATE_TRANSITION',
+              'Reply to the customer before resolving.',
+            );
           set.status = 'SOLVED';
           set.resolvedFromStatus = current.status;
         }
@@ -262,10 +290,7 @@ export function createMongoConversationRepository(deps: {
         payload: { conversationId: conversationId.toHexString(), actorId: actorId.toHexString() },
       });
 
-      const conversation = await conversations.findOne(
-        { _id: conversationId },
-        { session },
-      );
+      const conversation = await conversations.findOne({ _id: conversationId }, { session });
       if (!conversation) throw new DomainError('NOT_FOUND', 'Conversation not found.');
       return { conversation, note };
     });
@@ -341,7 +366,10 @@ export function createMongoConversationRepository(deps: {
             current.customerRating.comment === mutation.comment &&
             current.customerRating.done === mutation.done;
           if (sameRating) return current;
-          throw new DomainError('INVALID_STATE_TRANSITION', 'This rating has already been submitted.');
+          throw new DomainError(
+            'INVALID_STATE_TRANSITION',
+            'This rating has already been submitted.',
+          );
         }
         const set: Partial<ConversationDoc> = { updatedAt: now };
         let nextStatus = current.status;
@@ -358,30 +386,43 @@ export function createMongoConversationRepository(deps: {
             nextStatus = 'WAITING_FOR_TEAM';
           } else if (current.status === 'BOT_ANSWERING') {
             if (mutation.appealOffer) set.issueType = 'ACCOUNT_BLOCKED';
-            if (mutation.botAnswer) messagesToInsert.push(botMessage(conversationId, mutation.botAnswer, now));
+            if (mutation.botAnswer)
+              messagesToInsert.push(botMessage(conversationId, mutation.botAnswer, now));
             else {
               messagesToInsert.push(botMessage(conversationId, CUSTOMER_FALLBACK_MESSAGE, now));
               nextStatus = 'WAITING_FOR_TEAM';
             }
-          } else if (current.status === 'TEAM_REPLIED' || current.status === 'WAITING_FOR_CUSTOMER') {
+          } else if (
+            current.status === 'TEAM_REPLIED' ||
+            current.status === 'WAITING_FOR_CUSTOMER'
+          ) {
             nextStatus = 'WAITING_FOR_TEAM';
           }
         } else if (mutation.type === 'HANDOFF') {
           if (current.status !== 'BOT_ANSWERING')
-            throw new DomainError('INVALID_STATE_TRANSITION', 'This conversation cannot be handed off.');
+            throw new DomainError(
+              'INVALID_STATE_TRANSITION',
+              'This conversation cannot be handed off.',
+            );
           messagesToInsert.push(botMessage(conversationId, CUSTOMER_FALLBACK_MESSAGE, now));
           nextStatus = 'WAITING_FOR_TEAM';
           action = 'conversation.customer_handed_off';
         } else if (mutation.type === 'RESOLVE') {
           if (current.status === 'SOLVED' || current.status === 'CLOSED')
-            throw new DomainError('INVALID_STATE_TRANSITION', 'This conversation is already resolved.');
+            throw new DomainError(
+              'INVALID_STATE_TRANSITION',
+              'This conversation is already resolved.',
+            );
           set.resolvedFromStatus = current.status;
           set.customerResolvedAt = now;
           nextStatus = 'SOLVED';
           action = 'conversation.customer_resolved';
         } else {
           if (current.status !== 'SOLVED')
-            throw new DomainError('INVALID_STATE_TRANSITION', 'Resolve the conversation before rating it.');
+            throw new DomainError(
+              'INVALID_STATE_TRANSITION',
+              'Resolve the conversation before rating it.',
+            );
           set.customerRating = {
             stars: mutation.stars,
             comment: mutation.comment,
@@ -392,9 +433,10 @@ export function createMongoConversationRepository(deps: {
         }
 
         if (mutation.type !== 'RATE') set.status = nextStatus;
-        const unset = mutation.type === 'SEND' && current.status === 'SOLVED'
-          ? { resolvedFromStatus: '' as const }
-          : null;
+        const unset =
+          mutation.type === 'SEND' && current.status === 'SOLVED'
+            ? { resolvedFromStatus: '' as const }
+            : null;
         const changed = await conversations.updateOne(
           {
             _id: conversationId,
@@ -592,7 +634,8 @@ export function createMongoConversationRepository(deps: {
         );
         if (!current) throw new DomainError('NOT_FOUND', 'Conversation not found.');
         if (current.appealId?.equals(appealId)) return;
-        if (current.appealId) throw new DomainError('CONFLICT', 'A different appeal is already attached.');
+        if (current.appealId)
+          throw new DomainError('CONFLICT', 'A different appeal is already attached.');
         const now = deps.now();
         const changed = await conversations.updateOne(
           {
@@ -619,7 +662,10 @@ export function createMongoConversationRepository(deps: {
         );
         await deps.outbox.enqueue(session, {
           type: 'conversation.appeal_attached',
-          payload: { conversationId: conversationId.toHexString(), appealId: appealId.toHexString() },
+          payload: {
+            conversationId: conversationId.toHexString(),
+            appealId: appealId.toHexString(),
+          },
         });
       });
     },
@@ -754,7 +800,13 @@ export function createMongoConversationRepository(deps: {
               localField: '_id',
               foreignField: 'conversationId',
               pipeline: [
-                { $match: { from: 'CUSTOMER', visibility: { $ne: 'INTERNAL' }, sentAt: { $gte: since } } },
+                {
+                  $match: {
+                    from: 'CUSTOMER',
+                    visibility: { $ne: 'INTERNAL' },
+                    sentAt: { $gte: since },
+                  },
+                },
                 { $project: { text: 1, sentAt: 1 } },
               ],
               as: 'customerMessages',
@@ -804,10 +856,7 @@ export function createMongoConversationRepository(deps: {
             };
       return messages
         .find({
-          $and: [
-            { conversationId, visibility: 'INTERNAL' },
-            authorScope,
-          ],
+          $and: [{ conversationId, visibility: 'INTERNAL' }, authorScope],
         })
         .sort({ sentAt: 1, _id: 1 })
         .limit(limit)

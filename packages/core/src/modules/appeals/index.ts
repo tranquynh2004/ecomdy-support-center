@@ -100,7 +100,10 @@ export function createAppealsService(
       const current = await repository.findForConversation(new ObjectId(conversationId));
       if (current) {
         if (current.block.accountId !== input.accountId.trim().toUpperCase())
-          throw new DomainError('CONFLICT', 'A different appeal is already attached to this conversation.');
+          throw new DomainError(
+            'CONFLICT',
+            'A different appeal is already attached to this conversation.',
+          );
         await conversations.attachCustomerAppeal(
           tokenHash,
           conversationId,
@@ -111,7 +114,7 @@ export function createAppealsService(
       }
       const block = await repository.findBlockByAccountId(input.accountId);
       if (!block) throw new DomainError('NOT_FOUND', 'No appealable account block was found.');
-      if (await repository.lookup(input.accountId) !== 'ok')
+      if ((await repository.lookup(input.accountId)) !== 'ok')
         throw new DomainError('CONFLICT', 'This block has already been appealed.');
       const appeal = await repository.create(block, new ObjectId(conversationId), input, requestId);
       await conversations.attachCustomerAppeal(

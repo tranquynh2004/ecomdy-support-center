@@ -18,11 +18,7 @@ export function createTeamSettingsService(repository: TeamSettingsRepository) {
         throw new DomainError('FORBIDDEN', 'Not allowed to read team settings.');
       return repository.get(scope);
     },
-    async update(
-      principal: Principal,
-      patch: StaffTeamSettingsPatch,
-      requestId?: string,
-    ) {
+    async update(principal: Principal, patch: StaffTeamSettingsPatch, requestId?: string) {
       const scope = scopeOf(principal);
       if (
         principal.type !== 'STAFF' ||
@@ -40,14 +36,14 @@ export function createTeamSettingsService(repository: TeamSettingsRepository) {
         repository.get(scope),
       ]);
       return cursorPage(rules, query.limit, (rule) => ({
-          id: rule._id.toHexString(),
-          category: rule.category,
-          text: rule.text,
-          urgency: rule.urgency,
-          examples: rule.examples,
-          replyHours: settings.replyHours[rule.urgency],
-          updatedAt: rule.updatedAt.toISOString(),
-        }));
+        id: rule._id.toHexString(),
+        category: rule.category,
+        text: rule.text,
+        urgency: rule.urgency,
+        examples: rule.examples,
+        replyHours: settings.replyHours[rule.urgency],
+        updatedAt: rule.updatedAt.toISOString(),
+      }));
     },
     async createUrgencyRule(
       principal: Principal,
@@ -87,13 +83,7 @@ export function createTeamSettingsService(repository: TeamSettingsRepository) {
       )
         throw new DomainError('FORBIDDEN', 'Not allowed to update urgency rules.');
       const [rule, settings] = await Promise.all([
-        repository.updateUrgencyRule(
-          scope,
-          new ObjectId(id),
-          input,
-          principal.agentId,
-          requestId,
-        ),
+        repository.updateUrgencyRule(scope, new ObjectId(id), input, principal.agentId, requestId),
         repository.get(scope),
       ]);
       return {
@@ -113,12 +103,7 @@ export function createTeamSettingsService(repository: TeamSettingsRepository) {
         !can(principal, 'DELETE', { kind: 'urgency-rule', partnerId: scope.partnerId })
       )
         throw new DomainError('FORBIDDEN', 'Not allowed to delete urgency rules.');
-      await repository.deleteUrgencyRule(
-        scope,
-        new ObjectId(id),
-        principal.agentId,
-        requestId,
-      );
+      await repository.deleteUrgencyRule(scope, new ObjectId(id), principal.agentId, requestId);
     },
   };
 }

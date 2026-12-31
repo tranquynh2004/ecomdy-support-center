@@ -35,10 +35,5 @@ export interface TeamSettingsRepository {
     actorId: string,
     requestId?: string,
   ): Promise<UrgencyRuleRecord>;
-  deleteUrgencyRule(
-    scope: Scope,
-    id: ObjectId,
-    actorId: string,
-    requestId?: string,
-  ): Promise<void>;
+  deleteUrgencyRule(scope: Scope, id: ObjectId, actorId: string, requestId?: string): Promise<void>;
 }

@@ -215,10 +215,7 @@ export const AUTO_LATE_NOTE = AUTO_ESCALATION_NOTE;
 /** More than Settings' number of working hours past its urgency rule's reply time → escalated to Ecomdy automatically (if it's on). */
 /** Refresh current-team assignments from the API; automatic SLA escalation belongs to the server worker. */
 export async function runAutoEscalation(): Promise<void> {
-  const [agents, conversations] = await Promise.all([
-    api.listAgents(),
-    api.listConversations(me),
-  ]);
+  const [agents, conversations] = await Promise.all([api.listAgents(), api.listConversations(me)]);
   setStaff(agents);
   syncOwners(conversations.map(withLocal));
 }

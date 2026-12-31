@@ -114,8 +114,7 @@ export function chatEvents(
       events.push({ kind, at: c.escalation.at });
   }
 
-  if (c.customerResolvedAt)
-    events.push({ kind: 'customer_solved', at: c.customerResolvedAt });
+  if (c.customerResolvedAt) events.push({ kind: 'customer_solved', at: c.customerResolvedAt });
 
   if (solved && !has('solved') && !c.customerResolvedAt) {
     events.push({

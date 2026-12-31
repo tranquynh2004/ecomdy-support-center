@@ -45,7 +45,10 @@ export const conversationDocSchema = z.object({
   resolvedFromStatus: conversationStatusSchema.optional(),
   customerResolvedAt: z.date().nullable().optional(),
   version: z.number().int().nonnegative().optional(),
-  customerTokenHash: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  customerTokenHash: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   customerHiddenAt: z.date().nullable().optional(),
   customerRating: z
     .object({

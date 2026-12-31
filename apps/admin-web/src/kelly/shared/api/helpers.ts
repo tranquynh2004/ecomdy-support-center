@@ -1,4 +1,10 @@
-import type { AdminViewer, Conversation, ID, ReplyDue, ReplyTimeTarget } from '@/kelly/shared/types';
+import type {
+  AdminViewer,
+  Conversation,
+  ID,
+  ReplyDue,
+  ReplyTimeTarget,
+} from '@/kelly/shared/types';
 
 export class NotFoundError extends Error {}
 export class NotAllowedError extends Error {}

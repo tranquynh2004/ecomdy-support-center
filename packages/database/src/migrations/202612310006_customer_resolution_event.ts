@@ -7,6 +7,9 @@ export const customerResolutionEvent: Migration = {
   async up(db) {
     await db
       .collection(CONVERSATIONS)
-      .updateMany({ customerResolvedAt: { $exists: false } }, { $set: { customerResolvedAt: null } });
+      .updateMany(
+        { customerResolvedAt: { $exists: false } },
+        { $set: { customerResolvedAt: null } },
+      );
   },
 };

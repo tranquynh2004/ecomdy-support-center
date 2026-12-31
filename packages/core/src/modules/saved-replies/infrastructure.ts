@@ -100,8 +100,7 @@ export function createMongoSavedReplyRepository(deps: {
           { $set: { ...patch, updatedAt: deps.now() } },
           { session },
         );
-        if (result.matchedCount !== 1)
-          throw new DomainError('NOT_FOUND', 'Saved reply not found.');
+        if (result.matchedCount !== 1) throw new DomainError('NOT_FOUND', 'Saved reply not found.');
         const updated = await collection.findOne({ _id: id }, { session });
         if (!updated) throw new DomainError('INTERNAL_ERROR', 'Updated saved reply was not found.');
         await recordMutation(session, 'updated', id, scope, actorId, requestId);
@@ -114,8 +113,7 @@ export function createMongoSavedReplyRepository(deps: {
           { $and: [scopeFilter(scope), { _id: id }] },
           { session },
         );
-        if (result.deletedCount !== 1)
-          throw new DomainError('NOT_FOUND', 'Saved reply not found.');
+        if (result.deletedCount !== 1) throw new DomainError('NOT_FOUND', 'Saved reply not found.');
         await recordMutation(session, 'deleted', id, scope, actorId, requestId);
       });
     },

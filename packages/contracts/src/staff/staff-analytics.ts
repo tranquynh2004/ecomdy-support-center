@@ -31,11 +31,17 @@ export const staffMostAskedItemSchema = z.object({
   ]),
   question: z.string().min(1),
   issueType: issueTypeSchema.nullable(),
-  productId: z.string().regex(/^[a-f0-9]{24}$/).nullable(),
+  productId: z
+    .string()
+    .regex(/^[a-f0-9]{24}$/)
+    .nullable(),
   timesAsked: z.number().int().nonnegative(),
   timesThisWeek: z.number().int().nonnegative(),
   lastAskedAt: z.iso.datetime(),
-  botAnswerId: z.string().regex(/^[a-f0-9]{24}$/).nullable(),
+  botAnswerId: z
+    .string()
+    .regex(/^[a-f0-9]{24}$/)
+    .nullable(),
 });
 export type StaffMostAskedItem = z.infer<typeof staffMostAskedItemSchema>;
 export const staffMostAskedQuerySchema = paginationQuerySchema;

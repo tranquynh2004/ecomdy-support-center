@@ -25,7 +25,12 @@ const toRecord = ({ _id, slug, categoryId, title, summary, updatedAt, change }: 
 
 export function createMongoHelpCenterRepository(
   db: Db,
-  feedbackDeps?: { mongo: MongoClient; audit: AuditService; outbox: OutboxService; now: () => Date },
+  feedbackDeps?: {
+    mongo: MongoClient;
+    audit: AuditService;
+    outbox: OutboxService;
+    now: () => Date;
+  },
 ): HelpCenterRepository {
   const categories = db.collection<HelpCategoryDoc>(HELP_CATEGORIES);
   const articles = db.collection<HelpArticleDoc>(HELP_ARTICLES);
@@ -97,7 +102,8 @@ export function createMongoHelpCenterRepository(
     async submitFeedback(slug, voterHash, helpful, requestId) {
       if (!/^[a-f0-9]{64}$/.test(voterHash))
         throw new DomainError('UNAUTHENTICATED', 'Guest feedback access is required.');
-      if (!feedbackDeps) throw new DomainError('INTERNAL_ERROR', 'Feedback storage is unavailable.');
+      if (!feedbackDeps)
+        throw new DomainError('INTERNAL_ERROR', 'Feedback storage is unavailable.');
       return withTransaction(feedbackDeps.mongo, async (session) => {
         const article = await articles.findOne(
           { ...published(), slug },

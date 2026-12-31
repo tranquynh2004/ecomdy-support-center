@@ -31,7 +31,8 @@ export function createMongoNotificationRepository(deps: {
   const reads = deps.db.collection<NotificationReadDoc>(NOTIFICATION_READS);
   return {
     async readKeys(principal, keys) {
-      if (principal.type !== 'STAFF') throw new DomainError('FORBIDDEN', 'Staff access is required.');
+      if (principal.type !== 'STAFF')
+        throw new DomainError('FORBIDDEN', 'Staff access is required.');
       const scope = scopeOf(principal);
       const docs = await reads
         .find({
@@ -44,7 +45,8 @@ export function createMongoNotificationRepository(deps: {
       return new Set(docs.map((doc) => doc.notificationKey));
     },
     async markRead(principal, keys, requestId) {
-      if (principal.type !== 'STAFF') throw new DomainError('FORBIDDEN', 'Staff access is required.');
+      if (principal.type !== 'STAFF')
+        throw new DomainError('FORBIDDEN', 'Staff access is required.');
       const scope = scopeOf(principal);
       const agentId = new ObjectId(principal.agentId);
       const partnerId = scope.partnerId ? new ObjectId(scope.partnerId) : null;
@@ -53,7 +55,15 @@ export function createMongoNotificationRepository(deps: {
         for (const notificationKey of keys) {
           await reads.updateOne(
             { agentId, partnerId, notificationKey },
-            { $setOnInsert: { _id: new ObjectId(), agentId, partnerId, notificationKey, readAt: now } },
+            {
+              $setOnInsert: {
+                _id: new ObjectId(),
+                agentId,
+                partnerId,
+                notificationKey,
+                readAt: now,
+              },
+            },
             { upsert: true, session },
           );
         }
@@ -93,22 +103,21 @@ function candidatesFor(
       principal.side === 'PARTNER' &&
       conversation.partnerId === principal.partnerId &&
       conversation.escalation?.state === 'SENT_BACK';
-    const kind: StaffNotificationKind | null =
-      !isOpen(conversation)
-        ? null
-        : conversation.appealId
-          ? 'appeal'
-          : escalatedToEcomdy
-            ? 'escalated'
-            : sentBackToPartner
-              ? 'sent_back'
-              : assignedToMe && conversation.status === 'WAITING_FOR_TEAM'
-                ? 'replied'
-                : assignedToMe && conversation.urgency === 'URGENT'
-                  ? 'urgent'
-                  : assignedToMe
-                    ? 'assigned'
-                    : null;
+    const kind: StaffNotificationKind | null = !isOpen(conversation)
+      ? null
+      : conversation.appealId
+        ? 'appeal'
+        : escalatedToEcomdy
+          ? 'escalated'
+          : sentBackToPartner
+            ? 'sent_back'
+            : assignedToMe && conversation.status === 'WAITING_FOR_TEAM'
+              ? 'replied'
+              : assignedToMe && conversation.urgency === 'URGENT'
+                ? 'urgent'
+                : assignedToMe
+                  ? 'assigned'
+                  : null;
     if (!kind) continue;
     const title: Record<StaffNotificationKind, string> = {
       urgent: 'New urgent request',

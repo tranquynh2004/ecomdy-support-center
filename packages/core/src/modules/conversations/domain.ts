@@ -79,11 +79,7 @@ export interface ConversationRepository {
   listSearchTexts(conversationIds: ObjectId[]): Promise<Map<string, string>>;
   aggregateCommonIssues(since: Date): Promise<CommonIssueAggregate[]>;
   aggregateMostAsked(scope: Scope, since: Date, weekSince: Date): Promise<MostAskedAggregate[]>;
-  listNotes(
-    scope: Scope,
-    conversationId: ObjectId,
-    limit: number,
-  ): Promise<MessageDoc[]>;
+  listNotes(scope: Scope, conversationId: ObjectId, limit: number): Promise<MessageDoc[]>;
   mutate(
     scope: Scope,
     conversationId: ObjectId,

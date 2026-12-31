@@ -57,19 +57,17 @@ function repository(doc: ConversationDoc = conversation): ConversationRepository
 }
 
 describe('customer conversation projection', () => {
-  it.each([
-    'BOT_ANSWERING',
-    'WAITING_FOR_TEAM',
-    'TEAM_REPLIED',
-    'WAITING_FOR_CUSTOMER',
-  ] as const)('maps internal status %s to public OPEN', async (status) => {
-    const service = createConversationsService(repository({ ...conversation, status }));
-    const detail = await service.getCustomer('a'.repeat(64), conversationId.toHexString());
-    const list = await service.listCustomer('a'.repeat(64), { limit: 10 });
+  it.each(['BOT_ANSWERING', 'WAITING_FOR_TEAM', 'TEAM_REPLIED', 'WAITING_FOR_CUSTOMER'] as const)(
+    'maps internal status %s to public OPEN',
+    async (status) => {
+      const service = createConversationsService(repository({ ...conversation, status }));
+      const detail = await service.getCustomer('a'.repeat(64), conversationId.toHexString());
+      const list = await service.listCustomer('a'.repeat(64), { limit: 10 });
 
-    expect(detail.status).toBe('OPEN');
-    expect(list.data[0]?.status).toBe('OPEN');
-  });
+      expect(detail.status).toBe('OPEN');
+      expect(list.data[0]?.status).toBe('OPEN');
+    },
+  );
 
   it.each(['SOLVED', 'CLOSED'] as const)('preserves public terminal status %s', async (status) => {
     const service = createConversationsService(repository({ ...conversation, status }));

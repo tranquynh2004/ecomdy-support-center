@@ -292,10 +292,7 @@ export class StaffReadController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<unknown> {
     response.setHeader('Cache-Control', 'no-store');
-    return this.core.appeals.list(
-      currentPrincipal(request),
-      parse(staffAppealsQuerySchema, query),
-    );
+    return this.core.appeals.list(currentPrincipal(request), parse(staffAppealsQuerySchema, query));
   }
 
   @Get('common-issues')
@@ -353,10 +350,7 @@ export class StaffReadController {
   ): Promise<unknown> {
     response.setHeader('Cache-Control', 'no-store');
     return {
-      data: await this.core.appeals.get(
-        currentPrincipal(request),
-        parse(objectIdSchema, id),
-      ),
+      data: await this.core.appeals.get(currentPrincipal(request), parse(objectIdSchema, id)),
     };
   }
 

@@ -4,12 +4,7 @@ import { staffConversationSummarySchema } from './staff-read';
 
 const objectIdSchema = z.string().regex(/^[a-f0-9]{24}$/);
 
-export const staffAppealStatusSchema = z.enum([
-  'SENT',
-  'IN_REVIEW',
-  'UNBLOCKED',
-  'KEPT_BLOCKED',
-]);
+export const staffAppealStatusSchema = z.enum(['SENT', 'IN_REVIEW', 'UNBLOCKED', 'KEPT_BLOCKED']);
 
 export const staffAccountBlockSchema = z.object({
   id: objectIdSchema,

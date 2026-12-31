@@ -129,15 +129,16 @@ const errorText = (e: unknown) =>
 
 async function load(): Promise<State> {
   try {
-    const [answers, replies, mostAsked, products, partners, conversations, rules] = await Promise.all([
-      api.listBotAnswers(me),
-      api.listSavedReplies(me),
-      api.listMostAsked(me),
-      api.listProducts(),
-      api.listPartners(),
-      api.listConversations(me),
-      api.listUrgencyRules(),
-    ]);
+    const [answers, replies, mostAsked, products, partners, conversations, rules] =
+      await Promise.all([
+        api.listBotAnswers(me),
+        api.listSavedReplies(me),
+        api.listMostAsked(me),
+        api.listProducts(),
+        api.listPartners(),
+        api.listConversations(me),
+        api.listUrgencyRules(),
+      ]);
     replaceRules(scopeOfViewer(me), rules);
     // Partner: the products it runs. Ecomdy: the products no partner runs (Ads Manager, Ecomdy Media…).
     const partnerProducts = new Set(partners.flatMap((p) => p.productIds));

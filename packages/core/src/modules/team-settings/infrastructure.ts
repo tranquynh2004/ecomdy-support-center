@@ -166,7 +166,8 @@ export function createMongoTeamSettingsRepository(deps: {
         if (result.matchedCount !== 1)
           throw new DomainError('NOT_FOUND', 'Urgency rule not found.');
         const updated = await rules.findOne({ _id: id }, { session });
-        if (!updated) throw new DomainError('INTERNAL_ERROR', 'Updated urgency rule was not found.');
+        if (!updated)
+          throw new DomainError('INTERNAL_ERROR', 'Updated urgency rule was not found.');
         await recordMutation(
           session,
           'urgency_rule.updated',

@@ -150,10 +150,9 @@ export const staffTeamSettingsSchema = z.object({
     askEmail: z.enum(['handover', 'start']),
   }),
 });
-export const staffTeamSettingsPatchSchema = staffTeamSettingsSchema.partial().refine(
-  (patch) => Object.keys(patch).length > 0,
-  'At least one settings section is required.',
-);
+export const staffTeamSettingsPatchSchema = staffTeamSettingsSchema
+  .partial()
+  .refine((patch) => Object.keys(patch).length > 0, 'At least one settings section is required.');
 export type StaffTeamSettings = z.infer<typeof staffTeamSettingsSchema>;
 export type StaffTeamSettingsPatch = z.infer<typeof staffTeamSettingsPatchSchema>;
 export const staffTeamSettingsResponseSchema = dataEnvelope(staffTeamSettingsSchema);

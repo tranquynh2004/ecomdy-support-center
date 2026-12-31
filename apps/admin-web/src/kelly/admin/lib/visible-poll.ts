@@ -32,10 +32,13 @@ export function useVisiblePoll(
     const schedule = (delay: number) => {
       if (!live || document.visibilityState !== 'visible') return;
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        timer = null;
-        void run();
-      }, Math.max(delay, retryAt.current - Date.now(), 0));
+      timer = setTimeout(
+        () => {
+          timer = null;
+          void run();
+        },
+        Math.max(delay, retryAt.current - Date.now(), 0),
+      );
     };
 
     const run = async () => {

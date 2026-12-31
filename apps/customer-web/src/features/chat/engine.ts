@@ -1,4 +1,8 @@
-import type { CustomerChatDetail, CustomerChatSummary, HelpArticleSummary } from '@ecomdy/contracts';
+import type {
+  CustomerChatDetail,
+  CustomerChatSummary,
+  HelpArticleSummary,
+} from '@ecomdy/contracts';
 import { useEffect, useSyncExternalStore } from 'react';
 import { searchArticles } from '../../lib/help-api';
 import {
@@ -237,7 +241,9 @@ function mapDetail(chat: CustomerChatDetail): SavedChat {
     items.push({
       kind: 'rating',
       id: itemId(`rating:${chat.id}`),
-      at: chat.rating.submittedAt ? Date.parse(chat.rating.submittedAt) : Date.parse(chat.updatedAt),
+      at: chat.rating.submittedAt
+        ? Date.parse(chat.rating.submittedAt)
+        : Date.parse(chat.updatedAt),
       stars: chat.rating.stars as RatingStars | null,
       comment: chat.rating.comment,
       done: chat.rating.done,
@@ -277,9 +283,7 @@ function mapDetail(chat: CustomerChatDetail): SavedChat {
 
 function mergeDetail(detail: CustomerChatDetail, previousId = detail.id) {
   if (hiddenConversationIds.has(detail.id)) return;
-  const previous = snapshot.history.find(
-    (chat) => chat.id === previousId || chat.id === detail.id,
-  );
+  const previous = snapshot.history.find((chat) => chat.id === previousId || chat.id === detail.id);
   const mapped = mapDetail(detail);
   const appealForm = previous?.items.find((item) => item.kind === 'appealForm');
   if (appealForm && !mapped.items.some((item) => item.kind === 'appeal')) {
@@ -288,8 +292,7 @@ function mergeDetail(detail: CustomerChatDetail, previousId = detail.id) {
   }
   const articlesByMessageId = new Map<number, ArticleRef[]>();
   for (const item of previous?.items ?? []) {
-    if (item.kind === 'msg' && item.articles)
-      articlesByMessageId.set(item.id, item.articles);
+    if (item.kind === 'msg' && item.articles) articlesByMessageId.set(item.id, item.articles);
   }
   mapped.items = mapped.items.map((item) => {
     if (item.kind !== 'msg' || item.articles) return item;
@@ -345,25 +348,28 @@ function scheduleActivePoll(delay = 5_000) {
   if (pollTimer) clearTimeout(pollTimer);
   pollTimer = null;
   if (engineUsers === 0 || document.visibilityState !== 'visible') return;
-  pollTimer = setTimeout(() => {
-    pollTimer = null;
-    void pollActiveChat()
-      .catch((error: unknown) => {
-        publish({ ...snapshot, online: error instanceof ApiError });
-        if (
-          error instanceof ApiError &&
-          error.status === 429 &&
-          error.retryAfterSeconds !== null &&
-          error.retryAfterSeconds > 0
-        )
-          pollRetryAt = Date.now() + error.retryAfterSeconds * 1_000;
-      })
-      .finally(() => {
-        const nextDelay = pollRequested ? 0 : 5_000;
-        pollRequested = false;
-        scheduleActivePoll(nextDelay);
-      });
-  }, Math.max(delay, pollRetryAt - Date.now(), 0));
+  pollTimer = setTimeout(
+    () => {
+      pollTimer = null;
+      void pollActiveChat()
+        .catch((error: unknown) => {
+          publish({ ...snapshot, online: error instanceof ApiError });
+          if (
+            error instanceof ApiError &&
+            error.status === 429 &&
+            error.retryAfterSeconds !== null &&
+            error.retryAfterSeconds > 0
+          )
+            pollRetryAt = Date.now() + error.retryAfterSeconds * 1_000;
+        })
+        .finally(() => {
+          const nextDelay = pollRequested ? 0 : 5_000;
+          pollRequested = false;
+          scheduleActivePoll(nextDelay);
+        });
+    },
+    Math.max(delay, pollRetryAt - Date.now(), 0),
+  );
 }
 
 function onChatVisibilityChange() {
@@ -540,9 +546,7 @@ async function encodeProofFile(file: File): Promise<string> {
   return btoa(binary);
 }
 
-function isProofMimeType(
-  value: string,
-): value is 'application/pdf' | 'image/jpeg' | 'image/png' {
+function isProofMimeType(value: string): value is 'application/pdf' | 'image/jpeg' | 'image/png' {
   return value === 'application/pdf' || value === 'image/jpeg' || value === 'image/png';
 }
 
@@ -692,9 +696,23 @@ export function useChat() {
         );
     },
     askSomethingElse: () =>
-      publish({ ...snapshot, items: [], typing: false, step: 'ask', chatId: null, actionError: null }),
+      publish({
+        ...snapshot,
+        items: [],
+        typing: false,
+        step: 'ask',
+        chatId: null,
+        actionError: null,
+      }),
     newChat: () =>
-      publish({ ...snapshot, items: [], typing: false, step: 'ask', chatId: null, actionError: null }),
+      publish({
+        ...snapshot,
+        items: [],
+        typing: false,
+        step: 'ask',
+        chatId: null,
+        actionError: null,
+      }),
     rate: (itemId, stars, comment, done) => {
       const active = snapshot.history.find((chat) => chat.id === snapshot.chatId);
       if (!active?.conversationId) return;

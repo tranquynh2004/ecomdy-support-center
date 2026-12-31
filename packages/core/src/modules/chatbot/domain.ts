@@ -1,8 +1,4 @@
-import type {
-  IssueType,
-  PaginationQuery,
-  StaffBotAnswerInput,
-} from '@ecomdy/contracts';
+import type { IssueType, PaginationQuery, StaffBotAnswerInput } from '@ecomdy/contracts';
 import type { ObjectId } from 'mongodb';
 import type { Scope } from '../../shared/scope';
 

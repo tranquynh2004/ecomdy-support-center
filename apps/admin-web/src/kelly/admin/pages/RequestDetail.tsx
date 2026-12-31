@@ -331,7 +331,8 @@ function RequestDetail({ id }: { id: ID }) {
         const notes =
           me.side === 'partner'
             ? allNotes.filter(
-                (note) => current.data.agents.find((agent) => agent.id === note.agentId)?.team !== 'ecomdy',
+                (note) =>
+                  current.data.agents.find((agent) => agent.id === note.agentId)?.team !== 'ecomdy',
               )
             : allNotes;
         return { ...current, data: { ...current.data, c, notes } };
@@ -358,9 +359,11 @@ function RequestDetail({ id }: { id: ID }) {
     if (loadInFlight.current) return;
     loadInFlight.current = true;
     setState({ kind: 'loading' });
-    void load(id).then(setState).finally(() => {
-      loadInFlight.current = false;
-    });
+    void load(id)
+      .then(setState)
+      .finally(() => {
+        loadInFlight.current = false;
+      });
   }, [id]);
 
   // Load, and re-read quietly whenever any request changes (e.g. after Send or Solve).

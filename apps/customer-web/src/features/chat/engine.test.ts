@@ -74,10 +74,7 @@ describe('customer chat actions', () => {
     }));
     vi.doMock('react', () => ({
       useEffect: () => {},
-      useSyncExternalStore: (
-        _subscribe: unknown,
-        getSnapshot: () => unknown,
-      ) => getSnapshot(),
+      useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
     }));
 
     const [{ useChat }, { ApiError }] = await Promise.all([
@@ -139,10 +136,7 @@ describe('customer chat actions', () => {
     }));
     vi.doMock('react', () => ({
       useEffect: () => {},
-      useSyncExternalStore: (
-        _subscribe: unknown,
-        getSnapshot: () => unknown,
-      ) => getSnapshot(),
+      useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
     }));
 
     const { useChat } = await import('./engine');

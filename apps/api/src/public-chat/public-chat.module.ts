@@ -33,11 +33,7 @@ import { type Core, DomainError } from '@ecomdy/core';
 import type { Request, Response } from 'express';
 import { CORE } from '../bootstrap/tokens';
 import { PublicRoute, RateLimit, ZodValidationPipe } from '../security/security';
-import {
-  customerTokenHash,
-  ensureCustomerChatToken,
-  readCustomerChatToken,
-} from './guest-cookie';
+import { customerTokenHash, ensureCustomerChatToken, readCustomerChatToken } from './guest-cookie';
 
 type RequestWithId = Request & { id?: string };
 
@@ -153,12 +149,7 @@ export class PublicChatController {
     const token = requireToken(request);
     const tokenHash = customerTokenHash(token);
     await this.core.conversations.getCustomer(tokenHash, id);
-    const appeal = await this.core.appeals.submitCustomerAppeal(
-      tokenHash,
-      id,
-      body,
-      request.id,
-    );
+    const appeal = await this.core.appeals.submitCustomerAppeal(tokenHash, id, body, request.id);
     noStore(response);
     return { data: await this.customerDetail(token, id).then((detail) => ({ ...detail, appeal })) };
   }
@@ -216,11 +207,7 @@ export class PublicChatController {
     @Res({ passthrough: true }) response: Response,
   ) {
     const token = requireToken(request);
-    await this.core.conversations.handoffCustomer(
-      customerTokenHash(token),
-      id,
-      request.id,
-    );
+    await this.core.conversations.handoffCustomer(customerTokenHash(token), id, request.id);
     noStore(response);
     return { data: await this.customerDetail(token, id) };
   }
@@ -241,11 +228,7 @@ export class PublicChatController {
         'INVALID_STATE_TRANSITION',
         'An appeal awaiting a decision cannot be marked as solved.',
       );
-    await this.core.conversations.resolveCustomer(
-      tokenHash,
-      id,
-      request.id,
-    );
+    await this.core.conversations.resolveCustomer(tokenHash, id, request.id);
     noStore(response);
     return { data: await this.customerDetail(token, id) };
   }
@@ -260,12 +243,7 @@ export class PublicChatController {
   ) {
     const input = body;
     const token = requireToken(request);
-    await this.core.conversations.rateCustomer(
-      customerTokenHash(token),
-      id,
-      input,
-      request.id,
-    );
+    await this.core.conversations.rateCustomer(customerTokenHash(token), id, input, request.id);
     noStore(response);
     return { data: await this.customerDetail(token, id) };
   }

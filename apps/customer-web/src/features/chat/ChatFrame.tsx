@@ -154,9 +154,7 @@ export function ChatFrame({ variant = 'compact', trigger }: ChatFrameProps) {
               <h2 id={`${id}-cant-find`} className={s.askTitle}>
                 Can&apos;t find it?
               </h2>
-              <p className={s.askSub}>
-                Ask a question here, or search our help articles.
-              </p>
+              <p className={s.askSub}>Ask a question here, or search our help articles.</p>
             </div>
           </div>
           <button type="button" className={s.askButton} onClick={() => setIsChatOpen(true)}>

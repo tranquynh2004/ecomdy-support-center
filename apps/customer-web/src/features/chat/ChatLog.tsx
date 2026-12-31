@@ -491,10 +491,7 @@ export function Composer({ engine, inputRef, variant, status, welcome, examples 
   const isEmail = step === 'email' || step === 'checking';
   const placeholder = isEmail
     ? 'Your email (optional)'
-    : step === 'open' ||
-        step === 'handed' ||
-        step === 'appealSent' ||
-        step === 'appealDecided'
+    : step === 'open' || step === 'handed' || step === 'appealSent' || step === 'appealDecided'
       ? 'Reply to us…'
       : welcome
         ? (typed ?? 'Ask anything, in your own words…')

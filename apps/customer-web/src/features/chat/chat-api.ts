@@ -62,15 +62,12 @@ export async function hideAllCustomerChats(): Promise<void> {
   });
 }
 
-export async function startCustomerChat(
-  text: string,
-  key: string,
-): Promise<CustomerChatDetail> {
-  const result = await apiFetch(
-    '/public/chat/conversations',
-    customerChatDetailResponseSchema,
-    { method: 'POST', json: { text }, idempotencyKey: key },
-  );
+export async function startCustomerChat(text: string, key: string): Promise<CustomerChatDetail> {
+  const result = await apiFetch('/public/chat/conversations', customerChatDetailResponseSchema, {
+    method: 'POST',
+    json: { text },
+    idempotencyKey: key,
+  });
   return result.data;
 }
 

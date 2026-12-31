@@ -96,9 +96,10 @@ export function HeroChat({ intro, below }: { intro: IntroPhase; below?: ReactNod
   useLayoutEffect(() => {
     const el = scroller.current;
     const formItem = items.find((item) => item.kind === 'appealForm');
-    const form = step === 'appealForm' && formItem
-      ? el?.querySelector<HTMLElement>('[data-appeal-form]')
-      : null;
+    const form =
+      step === 'appealForm' && formItem
+        ? el?.querySelector<HTMLElement>('[data-appeal-form]')
+        : null;
     if (el && form && formItem && appealFormId.current !== formItem.id) {
       appealFormId.current = formItem.id;
       el.scrollTo({
@@ -201,8 +202,7 @@ export function HeroChat({ intro, below }: { intro: IntroPhase; below?: ReactNod
     if (!wide) setSbOverlay(false);
   };
   const remove = (id: string) => {
-    const transition =
-      started && id === chatId ? (commit: () => void) => morph(commit) : undefined;
+    const transition = started && id === chatId ? (commit: () => void) => morph(commit) : undefined;
     void engine.deleteChat(id, transition);
   };
   const clearAll = () => {

@@ -13,11 +13,13 @@ export const customerChatMessageInputSchema = z.object({
 });
 export type CustomerChatMessageInput = z.infer<typeof customerChatMessageInputSchema>;
 
-export const customerChatRatingInputSchema = z.object({
-  stars: z.number().int().min(1).max(5),
-  comment: z.string().trim().max(2_000).nullable(),
-  done: z.boolean(),
-}).refine((rating) => rating.done || rating.stars <= 3);
+export const customerChatRatingInputSchema = z
+  .object({
+    stars: z.number().int().min(1).max(5),
+    comment: z.string().trim().max(2_000).nullable(),
+    done: z.boolean(),
+  })
+  .refine((rating) => rating.done || rating.stars <= 3);
 export type CustomerChatRatingInput = z.infer<typeof customerChatRatingInputSchema>;
 
 export const customerChatMessageSchema = z.object({

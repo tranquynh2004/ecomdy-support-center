@@ -186,11 +186,10 @@ export function Escalated() {
   const version = useRequestsVersion();
   useEffect(() => {
     let live = true;
-    load()
-      .then((next) => {
-        if (!live) return;
-        setState((prev) => (next.kind === 'error' && prev.kind === 'ready' ? prev : next));
-      });
+    load().then((next) => {
+      if (!live) return;
+      setState((prev) => (next.kind === 'error' && prev.kind === 'ready' ? prev : next));
+    });
     return () => {
       live = false;
     };

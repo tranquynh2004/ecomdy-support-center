@@ -20,7 +20,10 @@ import {
 } from './modules/team-settings';
 import { can, createIdentityAuthService, createStaffDirectoryService } from './modules/identity';
 import { createAppealsService, createMongoAppealRepository } from './modules/appeals';
-import { createMongoNotificationRepository, createNotificationsService } from './modules/notifications';
+import {
+  createMongoNotificationRepository,
+  createNotificationsService,
+} from './modules/notifications';
 
 export * from './shared/scope';
 export * from './shared/errors';
@@ -74,17 +77,14 @@ export function createCore(deps: CoreDeps) {
       },
     },
   );
-  const appeals = createAppealsService(
-    createMongoAppealRepository({ ...deps, audit, outbox }),
-    {
-      getCustomer: (tokenHash, id) => conversations.getCustomer(tokenHash, id),
-      getStaff: async (principal, id) => conversations.get(principal, id),
-      attachCustomerAppeal: (tokenHash, conversationId, appealId, requestId) =>
-        conversations.attachCustomerAppeal(tokenHash, conversationId, appealId, requestId),
-      applyAppealDecision: (principal, conversationId, appealId, text, requestId) =>
-        conversations.applyAppealDecision(principal, conversationId, appealId, text, requestId),
-    },
-  );
+  const appeals = createAppealsService(createMongoAppealRepository({ ...deps, audit, outbox }), {
+    getCustomer: (tokenHash, id) => conversations.getCustomer(tokenHash, id),
+    getStaff: async (principal, id) => conversations.get(principal, id),
+    attachCustomerAppeal: (tokenHash, conversationId, appealId, requestId) =>
+      conversations.attachCustomerAppeal(tokenHash, conversationId, appealId, requestId),
+    applyAppealDecision: (principal, conversationId, appealId, text, requestId) =>
+      conversations.applyAppealDecision(principal, conversationId, appealId, text, requestId),
+  });
   return {
     deps,
     identity: {

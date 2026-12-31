@@ -31,11 +31,14 @@ describe('contracts', () => {
     expect(parsed.unassigned).toBe(true);
   });
   it('rejects invalid customer star ratings and unfinished high ratings', () => {
-    expect(customerChatRatingInputSchema.safeParse({ stars: 0, comment: null, done: true }).success)
-      .toBe(false);
-    expect(customerChatRatingInputSchema.safeParse({ stars: 5, comment: null, done: false }).success)
-      .toBe(false);
-    expect(customerChatRatingInputSchema.safeParse({ stars: 3, comment: null, done: false }).success)
-      .toBe(true);
+    expect(
+      customerChatRatingInputSchema.safeParse({ stars: 0, comment: null, done: true }).success,
+    ).toBe(false);
+    expect(
+      customerChatRatingInputSchema.safeParse({ stars: 5, comment: null, done: false }).success,
+    ).toBe(false);
+    expect(
+      customerChatRatingInputSchema.safeParse({ stars: 3, comment: null, done: false }).success,
+    ).toBe(true);
   });
 });

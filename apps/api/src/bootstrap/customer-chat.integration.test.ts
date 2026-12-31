@@ -99,7 +99,9 @@ describe.skipIf(!mongoUri || !redisUrl)('public customer chat API', () => {
       headers: { Cookie: cookie! },
     });
     const detail = customerChatDetailResponseSchema.parse(await detailResponse.json()).data;
-    expect(detail.messages.some((message) => message.text.includes('private staff note'))).toBe(false);
+    expect(detail.messages.some((message) => message.text.includes('private staff note'))).toBe(
+      false,
+    );
 
     const unauthorized = await fetch(`${base}/conversations/${started.id}`, {
       headers: { Cookie: '__Host-ecomdy_chat=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' },
@@ -112,15 +114,18 @@ describe.skipIf(!mongoUri || !redisUrl)('public customer chat API', () => {
       headers: { Cookie: cookie!, 'Content-Type': 'application/json' },
       body: JSON.stringify(message),
     });
-    expect(customerChatDetailResponseSchema.parse(await reply.json()).data.messages.at(-2)?.from)
-      .toBe('CUSTOMER');
+    expect(
+      customerChatDetailResponseSchema.parse(await reply.json()).data.messages.at(-2)?.from,
+    ).toBe('CUSTOMER');
 
     const resolved = await fetch(`${base}/conversations/${started.id}/resolution`, {
       method: 'POST',
       headers: { Cookie: cookie!, 'Content-Type': 'application/json' },
       body: '{}',
     });
-    expect(customerChatDetailResponseSchema.parse(await resolved.json()).data.status).toBe('SOLVED');
+    expect(customerChatDetailResponseSchema.parse(await resolved.json()).data.status).toBe(
+      'SOLVED',
+    );
 
     const rated = await fetch(`${base}/conversations/${started.id}/rating`, {
       method: 'POST',
@@ -144,10 +149,9 @@ describe.skipIf(!mongoUri || !redisUrl)('public customer chat API', () => {
     expect(cookie).toBeTruthy();
 
     const conversationId = new ObjectId(started.id);
-    await mongo.db.collection(CONVERSATIONS).updateOne(
-      { _id: conversationId },
-      { $set: { status: 'BOT_ANSWERING' } },
-    );
+    await mongo.db
+      .collection(CONVERSATIONS)
+      .updateOne({ _id: conversationId }, { $set: { status: 'BOT_ANSWERING' } });
     const messageCount = await mongo.db
       .collection<MessageDoc>(MESSAGES)
       .countDocuments({ conversationId });
@@ -169,11 +173,9 @@ describe.skipIf(!mongoUri || !redisUrl)('public customer chat API', () => {
     expect(second.status).toBe(201);
     expect(customerChatDetailResponseSchema.parse(await first.json()).data.status).toBe('OPEN');
     expect(customerChatDetailResponseSchema.parse(await second.json()).data.status).toBe('OPEN');
-    expect(
-      await mongo.db
-        .collection<MessageDoc>(MESSAGES)
-        .countDocuments({ conversationId }),
-    ).toBe(messageCount + 1);
+    expect(await mongo.db.collection<MessageDoc>(MESSAGES).countDocuments({ conversationId })).toBe(
+      messageCount + 1,
+    );
     expect(await auditLogs.countDocuments({})).toBe(auditCount + 1);
     expect(await outboxEvents.countDocuments({})).toBe(outboxCount + 1);
   });
@@ -189,10 +191,9 @@ describe.skipIf(!mongoUri || !redisUrl)('public customer chat API', () => {
     expect(cookie).toBeTruthy();
 
     const conversationId = new ObjectId(started.id);
-    await mongo.db.collection(CONVERSATIONS).updateOne(
-      { _id: conversationId },
-      { $set: { status: 'BOT_ANSWERING' } },
-    );
+    await mongo.db
+      .collection(CONVERSATIONS)
+      .updateOne({ _id: conversationId }, { $set: { status: 'BOT_ANSWERING' } });
     const messages = mongo.db.collection<MessageDoc>(MESSAGES);
     const messageCount = await messages.countDocuments({ conversationId });
     const auditLogs = mongo.db.collection('audit_logs');
@@ -208,12 +209,12 @@ describe.skipIf(!mongoUri || !redisUrl)('public customer chat API', () => {
     const secondResolution = await resolve();
     expect(firstResolution.status).toBe(201);
     expect(secondResolution.status).toBe(201);
-    expect(
-      customerChatDetailResponseSchema.parse(await firstResolution.json()).data.status,
-    ).toBe('SOLVED');
-    expect(
-      customerChatDetailResponseSchema.parse(await secondResolution.json()).data.status,
-    ).toBe('SOLVED');
+    expect(customerChatDetailResponseSchema.parse(await firstResolution.json()).data.status).toBe(
+      'SOLVED',
+    );
+    expect(customerChatDetailResponseSchema.parse(await secondResolution.json()).data.status).toBe(
+      'SOLVED',
+    );
     expect(
       await auditLogs.countDocuments({
         action: 'conversation.customer_resolved',

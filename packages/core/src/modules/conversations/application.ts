@@ -67,8 +67,7 @@ function mapSummary(doc: ConversationDoc, searchText = ''): StaffConversationSum
     customerResolvedAt: doc.customerResolvedAt?.toISOString() ?? null,
     urgency: doc.urgency ?? 'NORMAL',
     replyTimeHours:
-      doc.replyTimeHours ??
-      (doc.urgency === 'URGENT' ? 1 : doc.urgency === 'LOW' ? 24 : 4),
+      doc.replyTimeHours ?? (doc.urgency === 'URGENT' ? 1 : doc.urgency === 'LOW' ? 24 : 4),
     assigneeId: doc.assigneeId?.toHexString() ?? null,
     appealId: doc.appealId?.toHexString() ?? null,
     searchText,
@@ -104,10 +103,7 @@ function mapCustomerSummary(doc: ConversationDoc): CustomerChatSummary {
   return {
     id: doc._id.toHexString(),
     title: doc.title ?? '',
-    status:
-      doc.status === 'SOLVED' || doc.status === 'CLOSED'
-        ? doc.status
-        : 'OPEN',
+    status: doc.status === 'SOLVED' || doc.status === 'CLOSED' ? doc.status : 'OPEN',
     updatedAt: doc.updatedAt.toISOString(),
   };
 }
@@ -116,15 +112,14 @@ export function createConversationsService(repository: ConversationRepository) {
   const commonIssueText: Record<IssueType, { topic: string; question: string }> = {
     PAYMENT: { topic: 'Payment support', question: 'How can I resolve a payment issue?' },
     AD_ACCOUNT: { topic: 'Ad account support', question: 'How can I resolve an ad account issue?' },
-    ACCOUNT_BLOCKED: { topic: 'Blocked account review', question: 'How can I appeal an account block?' },
+    ACCOUNT_BLOCKED: {
+      topic: 'Blocked account review',
+      question: 'How can I appeal an account block?',
+    },
     GENERAL: { topic: 'General support', question: 'How can I get help with this product?' },
     PRE_SALES: { topic: 'Pre-sales support', question: 'What should I know before buying?' },
   };
-  async function commonIssues(
-    principal: Principal,
-    period: CommonIssuesPeriod,
-    now = new Date(),
-  ) {
+  async function commonIssues(principal: Principal, period: CommonIssuesPeriod, now = new Date()) {
     if (!can(principal, 'READ', { kind: 'common-issues', partnerId: null }))
       throw new DomainError('FORBIDDEN', 'Common issues are available to Ecomdy staff only.');
     const duration = period === 'week' ? 7 : 30;
@@ -170,7 +165,9 @@ export function createConversationsService(repository: ConversationRepository) {
     const items = await repository.aggregateMostAsked(scope, monthSince, weekSince);
     return items.map((item) => ({
       id: createHash('sha256')
-        .update(`${item.productId?.toHexString() ?? 'none'}:${item.issueType ?? 'none'}:${item.question}`)
+        .update(
+          `${item.productId?.toHexString() ?? 'none'}:${item.issueType ?? 'none'}:${item.question}`,
+        )
         .digest('hex')
         .slice(0, 24),
       scope:
@@ -239,17 +236,10 @@ export function createConversationsService(repository: ConversationRepository) {
     ): Promise<void> {
       const parsedId = objectIdSchema.safeParse(id);
       if (!parsedId.success) throw new DomainError('NOT_FOUND', 'Conversation not found.');
-      await repository.hideCustomerConversation(
-        tokenHash,
-        new ObjectId(parsedId.data),
-        requestId,
-      );
+      await repository.hideCustomerConversation(tokenHash, new ObjectId(parsedId.data), requestId);
     },
 
-    async hideAllCustomerConversations(
-      tokenHash: string,
-      requestId?: string,
-    ): Promise<void> {
+    async hideAllCustomerConversations(tokenHash: string, requestId?: string): Promise<void> {
       await repository.hideAllCustomerConversations(tokenHash, requestId);
     },
 
@@ -491,7 +481,11 @@ export function createConversationsService(repository: ConversationRepository) {
         })
       )
         throw new DomainError('FORBIDDEN', 'Only an administrator can assign conversations.');
-      if (mutation.type === 'ASSIGN' && mutation.assigneeId && !/^[a-f0-9]{24}$/.test(mutation.assigneeId))
+      if (
+        mutation.type === 'ASSIGN' &&
+        mutation.assigneeId &&
+        !/^[a-f0-9]{24}$/.test(mutation.assigneeId)
+      )
         throw new DomainError('VALIDATION_FAILED', 'Invalid assignee id.');
 
       const actorId = objectIdSchema.safeParse(principal.agentId);

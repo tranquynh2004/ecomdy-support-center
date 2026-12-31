@@ -3,16 +3,10 @@ import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { describe, expect, it, vi } from 'vitest';
 import { PublicChatController } from './public-chat.module';
-import {
-  RateLimitGuard,
-  type SecurityOptions,
-  type SecurityStore,
-} from '../security/security';
+import { RateLimitGuard, type SecurityOptions, type SecurityStore } from '../security/security';
 
 type ChatHandler =
-  | PublicChatController['get']
-  | PublicChatController['send']
-  | PublicChatController['handoff'];
+  PublicChatController['get'] | PublicChatController['send'] | PublicChatController['handoff'];
 
 const options: SecurityOptions = {
   corsAllowlist: { matches: () => true },

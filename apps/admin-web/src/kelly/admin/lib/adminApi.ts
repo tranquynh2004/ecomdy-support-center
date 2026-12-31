@@ -108,17 +108,20 @@ const issueTypeToApi: Record<IssueType, NonNullable<StaffBotAnswerInput['issueTy
 };
 
 function toConversation(raw: StaffConversationDetail | StaffConversationSummary): Conversation {
-  const messages = 'messages' in raw
-    ? raw.messages
-    : raw.searchText
-      ? [{
-          id: `search:${raw.id}`,
-          conversationId: raw.id,
-          from: 'CUSTOMER' as const,
-          text: raw.searchText,
-          sentAt: raw.updatedAt,
-        }]
-      : [];
+  const messages =
+    'messages' in raw
+      ? raw.messages
+      : raw.searchText
+        ? [
+            {
+              id: `search:${raw.id}`,
+              conversationId: raw.id,
+              from: 'CUSTOMER' as const,
+              text: raw.searchText,
+              sentAt: raw.updatedAt,
+            },
+          ]
+        : [];
   return {
     id: raw.id,
     title: raw.title ?? undefined,
@@ -184,10 +187,8 @@ function toAgent(member: {
 }
 
 function translateError(error: unknown): never {
-  if (error instanceof ApiError && error.status === 404)
-    throw new NotFoundError(error.message);
-  if (error instanceof ApiError && error.status === 403)
-    throw new NotAllowedError(error.message);
+  if (error instanceof ApiError && error.status === 404) throw new NotFoundError(error.message);
+  if (error instanceof ApiError && error.status === 403) throw new NotAllowedError(error.message);
   throw error;
 }
 
@@ -282,10 +283,7 @@ async function listPartners(): Promise<Partner[]> {
       name: conversation.partnerName ?? 'Partner',
       productIds: [],
     };
-    if (
-      conversation.productId &&
-      !partner.productIds.includes(conversation.productId)
-    )
+    if (conversation.productId && !partner.productIds.includes(conversation.productId))
       partner.productIds.push(conversation.productId);
     partners.set(conversation.partnerId, partner);
   }
@@ -306,11 +304,7 @@ async function listInternalNotes(_viewer: AdminViewer, id: ID): Promise<Internal
   }));
 }
 
-async function addInternalNote(
-  _viewer: AdminViewer,
-  id: ID,
-  text: string,
-): Promise<InternalNote> {
+async function addInternalNote(_viewer: AdminViewer, id: ID, text: string): Promise<InternalNote> {
   const result = await apiFetch(
     `/staff/conversations/${encodeURIComponent(id)}/notes`,
     staffInternalNoteResponseSchema,
@@ -326,10 +320,7 @@ const urgencyValues: Record<'urgent' | 'normal' | 'low', 'URGENT' | 'NORMAL' | '
 };
 const toUrgency = (urgency: 'urgent' | 'normal' | 'low') => urgencyValues[urgency];
 
-function toBotAnswer(
-  answer: StaffBotAnswer,
-  viewer: AdminViewer,
-): BotAnswer {
+function toBotAnswer(answer: StaffBotAnswer, viewer: AdminViewer): BotAnswer {
   const isSharedTechnical = viewer.side === 'partner' && answer.technical;
   return {
     id: answer.id,
@@ -353,10 +344,7 @@ function toBotAnswer(
   };
 }
 
-function toSavedReply(
-  reply: StaffSavedReply,
-  viewer: AdminViewer,
-): SavedReply {
+function toSavedReply(reply: StaffSavedReply, viewer: AdminViewer): SavedReply {
   return {
     id: reply.id,
     scope:
@@ -431,8 +419,9 @@ function toKellyUrgencyRule(rule: {
 }
 
 async function fetchTeamSettings(): Promise<StaffTeamSettings> {
-  const result = await apiFetch('/staff/team-settings', staffTeamSettingsResponseSchema)
-    .catch(translateError);
+  const result = await apiFetch('/staff/team-settings', staffTeamSettingsResponseSchema).catch(
+    translateError,
+  );
   return result.data;
 }
 
@@ -446,12 +435,7 @@ const overrides = {
   getConversationForAdmin: (_viewer: AdminViewer, id: ID) => getConversation(id),
   listInternalNotes,
   addInternalNote,
-  assign: async (
-    _viewer: AdminViewer,
-    conversationId: ID,
-    agentId: ID | null,
-    reason?: string,
-  ) => {
+  assign: async (_viewer: AdminViewer, conversationId: ID, agentId: ID | null, reason?: string) => {
     const result = await apiFetch(
       `/staff/conversations/${encodeURIComponent(conversationId)}/assignee`,
       staffConversationResponseSchema,
@@ -471,12 +455,7 @@ const overrides = {
     ).catch(translateError);
     return toConversation(result.data);
   },
-  sendTeamReply: async (
-    _viewer: AdminViewer,
-    conversationId: ID,
-    text: string,
-    solve = false,
-  ) => {
+  sendTeamReply: async (_viewer: AdminViewer, conversationId: ID, text: string, solve = false) => {
     const result = await apiFetch(
       `/staff/conversations/${encodeURIComponent(conversationId)}/replies`,
       staffConversationResponseSchema,
@@ -558,29 +537,37 @@ const overrides = {
     input: Pick<BotAnswer, 'question' | 'alsoMatches' | 'answer' | 'articleIds' | 'issueType'> &
       Partial<Pick<BotAnswer, 'productId' | 'fromConversationId' | 'technical'>>,
   ): Promise<BotAnswer> => {
-    const result = await apiFetch(
-      '/staff/bot-answers',
-      staffBotAnswerMutationResponseSchema,
-      {
-        method: 'POST',
-        json: {
-          question: input.question,
-          alsoMatches: input.alsoMatches,
-          answer: input.answer,
-          articleIds: input.articleIds,
-          issueType: input.issueType ? issueTypeToApi[input.issueType] : null,
-          productId: input.productId ?? null,
-          fromConversationId: input.fromConversationId ?? null,
-          technical: input.technical ?? false,
-        } satisfies StaffBotAnswerInput,
-      },
-    ).catch(translateError);
+    const result = await apiFetch('/staff/bot-answers', staffBotAnswerMutationResponseSchema, {
+      method: 'POST',
+      json: {
+        question: input.question,
+        alsoMatches: input.alsoMatches,
+        answer: input.answer,
+        articleIds: input.articleIds,
+        issueType: input.issueType ? issueTypeToApi[input.issueType] : null,
+        productId: input.productId ?? null,
+        fromConversationId: input.fromConversationId ?? null,
+        technical: input.technical ?? false,
+      } satisfies StaffBotAnswerInput,
+    }).catch(translateError);
     return toBotAnswer(result.data, viewer);
   },
   updateBotAnswer: async (
     viewer: AdminViewer,
     id: ID,
-    input: Partial<Pick<BotAnswer, 'question' | 'alsoMatches' | 'answer' | 'articleIds' | 'issueType' | 'active' | 'productId' | 'technical'>>,
+    input: Partial<
+      Pick<
+        BotAnswer,
+        | 'question'
+        | 'alsoMatches'
+        | 'answer'
+        | 'articleIds'
+        | 'issueType'
+        | 'active'
+        | 'productId'
+        | 'technical'
+      >
+    >,
   ): Promise<BotAnswer> => {
     const { issueType, ...fields } = input;
     const patch: StaffBotAnswerPatch = {
@@ -620,17 +607,13 @@ const overrides = {
     viewer: AdminViewer,
     input: Pick<SavedReply, 'title' | 'body' | 'issueType'>,
   ): Promise<SavedReply> => {
-    const result = await apiFetch(
-      '/staff/saved-replies',
-      staffSavedReplyMutationResponseSchema,
-      {
-        method: 'POST',
-        json: {
-          ...input,
-          issueType: input.issueType ? issueTypeToApi[input.issueType] : null,
-        } satisfies StaffSavedReplyInput,
-      },
-    ).catch(translateError);
+    const result = await apiFetch('/staff/saved-replies', staffSavedReplyMutationResponseSchema, {
+      method: 'POST',
+      json: {
+        ...input,
+        issueType: input.issueType ? issueTypeToApi[input.issueType] : null,
+      } satisfies StaffSavedReplyInput,
+    }).catch(translateError);
     return toSavedReply(result.data, viewer);
   },
   updateSavedReply: async (
@@ -677,11 +660,10 @@ const overrides = {
   createUrgencyRule: async (
     input: Omit<UrgencyRule, 'id' | 'replyHours' | 'examples'>,
   ): Promise<UrgencyRule> => {
-    const result = await apiFetch(
-      '/staff/urgency-rules',
-      staffUrgencyRuleResponseSchema,
-      { method: 'POST', json: { ...input, examples: [] } satisfies StaffUrgencyRuleInput },
-    ).catch(translateError);
+    const result = await apiFetch('/staff/urgency-rules', staffUrgencyRuleResponseSchema, {
+      method: 'POST',
+      json: { ...input, examples: [] } satisfies StaffUrgencyRuleInput,
+    }).catch(translateError);
     return toKellyUrgencyRule(result.data);
   },
   updateUrgencyRule: async (
@@ -712,11 +694,10 @@ const overrides = {
     return fetchTeamSettings();
   },
   updateTeamSettings: async (patch: StaffTeamSettingsPatch) => {
-    const result = await apiFetch(
-      '/staff/team-settings',
-      staffTeamSettingsResponseSchema,
-      { method: 'PUT', json: patch },
-    ).catch(translateError);
+    const result = await apiFetch('/staff/team-settings', staffTeamSettingsResponseSchema, {
+      method: 'PUT',
+      json: patch,
+    }).catch(translateError);
     return result.data;
   },
   listReplyTimeTargets: async (viewer: AdminViewer): Promise<ReplyTimeTarget[]> => {
@@ -764,7 +745,9 @@ const overrides = {
     ).catch(translateError);
     return toAppeal(result.data);
   },
-  listCommonIssues: async (period: CommonIssuesPeriod): Promise<{
+  listCommonIssues: async (
+    period: CommonIssuesPeriod,
+  ): Promise<{
     issues: Array<Omit<StaffCommonIssue, 'issueType'> & { issueType: IssueType | null }>;
     productNames: string[];
   }> => {
@@ -781,8 +764,9 @@ const overrides = {
     };
   },
   listNotifications: async (): Promise<StaffNotification[]> => {
-    const result = await apiFetch('/staff/notifications', staffNotificationsResponseSchema)
-      .catch(translateError);
+    const result = await apiFetch('/staff/notifications', staffNotificationsResponseSchema).catch(
+      translateError,
+    );
     return result.data;
   },
   markNotificationsRead: async (keys: string[]): Promise<number> => {
