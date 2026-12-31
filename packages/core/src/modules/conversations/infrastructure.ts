@@ -645,7 +645,15 @@ export function createMongoConversationRepository(deps: {
             appealId: null,
             updatedAt: current.updatedAt,
           },
-          { $set: { appealId, updatedAt: now }, $inc: { version: 1 } },
+          {
+            $set: {
+              appealId,
+              status: 'WAITING_FOR_TEAM',
+              issueType: 'ACCOUNT_BLOCKED',
+              updatedAt: now,
+            },
+            $inc: { version: 1 },
+          },
           { session },
         );
         if (changed.modifiedCount !== 1)
