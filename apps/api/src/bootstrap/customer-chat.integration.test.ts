@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { Module, type INestApplication } from '@nestjs/common';
+import { Module, type INestApplication, Global } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import {
   customerChatDetailResponseSchema,
@@ -48,10 +48,11 @@ describe.skipIf(!mongoUri || !redisUrl)('public customer chat API', () => {
       now: () => new Date(),
     });
 
-    @Module({
-      imports: [PublicChatModule],
-      providers: [{ provide: CORE, useValue: core }],
-    })
+    @Global()
+    @Module({ providers: [{ provide: CORE, useValue: core }], exports: [CORE] })
+    class TestCoreModule {}
+
+    @Module({ imports: [TestCoreModule, PublicChatModule] })
     class TestModule {}
 
     app = await NestFactory.create(TestModule, { logger: false });
@@ -83,6 +84,7 @@ describe.skipIf(!mongoUri || !redisUrl)('public customer chat API', () => {
     const started = customerChatDetailResponseSchema.parse(startedBody).data;
     expect(JSON.stringify(startedBody)).not.toContain(cookie?.split('=')[1] ?? '');
     expect(started.status).toBe('OPEN');
+    expect(started.waitingForTeam).toBe(true);
 
     const secretNote: MessageDoc = {
       _id: new ObjectId(),

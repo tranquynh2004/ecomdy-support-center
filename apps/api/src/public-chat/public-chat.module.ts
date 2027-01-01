@@ -11,6 +11,7 @@ import {
   Query,
   Req,
   Res,
+  Logger,
 } from '@nestjs/common';
 import {
   type CustomerChatListQuery,
@@ -50,7 +51,19 @@ function requireToken(request: Request): string {
 @PublicRoute()
 @Controller('public/chat')
 export class PublicChatController {
+  private readonly logger = new Logger(PublicChatController.name);
+
   constructor(@Inject(CORE) private readonly core: Core) {}
+
+  private async relatedArticles(text: string) {
+    try {
+      const result = await this.core.helpCenter.search({ q: text.slice(0, 200), limit: 5 });
+      return result.data.map(({ id, slug, title }) => ({ id, slug, title }));
+    } catch (error) {
+      this.logger.warn({ err: error }, 'Article suggestions unavailable');
+      return [];
+    }
+  }
 
   private async customerDetail(token: string, id: string) {
     const tokenHash = customerTokenHash(token);
@@ -170,6 +183,7 @@ export class PublicChatController {
       answer?.answer ?? null,
       answer?.issueType === 'ACCOUNT_BLOCKED',
       request.id,
+      await this.relatedArticles(input.text),
     );
     noStore(response);
     return { data };
@@ -193,6 +207,7 @@ export class PublicChatController {
       answer?.answer ?? null,
       answer?.issueType === 'ACCOUNT_BLOCKED',
       request.id,
+      await this.relatedArticles(input.text),
     );
     noStore(response);
     return { data: await this.customerDetail(token, id) };

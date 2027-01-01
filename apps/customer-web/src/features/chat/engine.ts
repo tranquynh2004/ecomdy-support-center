@@ -1,10 +1,5 @@
-import type {
-  CustomerChatDetail,
-  CustomerChatSummary,
-  HelpArticleSummary,
-} from '@ecomdy/contracts';
+import type { CustomerChatDetail, CustomerChatSummary } from '@ecomdy/contracts';
 import { useEffect, useSyncExternalStore } from 'react';
-import { searchArticles } from '../../lib/help-api';
 import {
   ensureChatSession,
   getCustomerChat,
@@ -20,9 +15,6 @@ import {
   startCustomerChat,
 } from './chat-api';
 import { ApiError } from '../../lib/api-client';
-
-const HANDOFF_REPLY_TEXT =
-  "Thanks for your message. We're looking into it, please check back here for a reply.";
 
 export type From = 'bot' | 'customer';
 export interface ArticleRef {
@@ -204,9 +196,9 @@ function itemId(key: string): number {
   return id;
 }
 
-function stepForStatus(status: CustomerChatSummary['status']): Step {
-  if (status === 'SOLVED' || status === 'CLOSED') return 'solved';
-  return 'open';
+function stepForStatus(chat: CustomerChatSummary): Step {
+  if (chat.status === 'SOLVED' || chat.status === 'CLOSED') return 'solved';
+  return chat.waitingForTeam ? 'handed' : 'open';
 }
 
 function mapSummary(chat: CustomerChatSummary, items: Item[] = []): SavedChat {
@@ -216,7 +208,7 @@ function mapSummary(chat: CustomerChatSummary, items: Item[] = []): SavedChat {
     title: chat.title,
     updatedAt: Date.parse(chat.updatedAt),
     items: items.length > 0 ? items : (current?.items ?? []),
-    step: stepForStatus(chat.status),
+    step: stepForStatus(chat),
     conversationId: chat.id,
     unread: current?.unread ?? false,
   };
@@ -229,6 +221,7 @@ function mapDetail(chat: CustomerChatDetail): SavedChat {
     at: Date.parse(message.sentAt),
     from: message.from === 'CUSTOMER' ? 'customer' : 'bot',
     text: message.text,
+    ...(message.articles ? { articles: message.articles } : {}),
   }));
   if (chat.status === 'SOLVED' || chat.status === 'CLOSED') {
     items.push({
@@ -271,13 +264,7 @@ function mapDetail(chat: CustomerChatDetail): SavedChat {
         ? 'appealDecided'
         : 'appealSent';
   else if (chat.appealOffer) mapped.step = 'appealOffer';
-  else if (chat.status === 'OPEN') {
-    const latestMessage = chat.messages[chat.messages.length - 1];
-    mapped.step =
-      latestMessage?.from === 'CUSTOMER' || latestMessage?.text === HANDOFF_REPLY_TEXT
-        ? 'handed'
-        : 'answered';
-  }
+  else if (chat.status === 'OPEN') mapped.step = chat.waitingForTeam ? 'handed' : 'answered';
   return mapped;
 }
 
@@ -290,15 +277,6 @@ function mergeDetail(detail: CustomerChatDetail, previousId = detail.id) {
     mapped.items.push(appealForm);
     mapped.step = 'appealForm';
   }
-  const articlesByMessageId = new Map<number, ArticleRef[]>();
-  for (const item of previous?.items ?? []) {
-    if (item.kind === 'msg' && item.articles) articlesByMessageId.set(item.id, item.articles);
-  }
-  mapped.items = mapped.items.map((item) => {
-    if (item.kind !== 'msg' || item.articles) return item;
-    const articles = articlesByMessageId.get(item.id);
-    return articles ? { ...item, articles } : item;
-  });
   const history = [
     mapped,
     ...snapshot.history.filter((chat) => chat.id !== previousId && chat.id !== mapped.id),
@@ -431,7 +409,7 @@ function send(text: string): SendResult {
     actionError: null,
   });
   void persistMessage(chatId, question, message.id, newIdempotencyKey(), existing?.step ?? 'ask');
-  return 'busy';
+  return 'ok';
 }
 
 async function persistMessage(
@@ -448,7 +426,6 @@ async function persistMessage(
       ? await sendCustomerMessage(local.conversationId, text, key)
       : await startCustomerChat(text, key);
     mergeDetail(detail, chatId);
-    void attachArticleSuggestions(detail, text);
   } catch (error: unknown) {
     retryMessages.set(optimisticId, { chatId, text, key, step: previousStep });
     const history = snapshot.history.map((chat) =>
@@ -472,35 +449,6 @@ async function persistMessage(
       online: error instanceof ApiError ? true : false,
       actionError: actionErrorMessage(error),
     });
-  }
-}
-
-async function attachArticleSuggestions(detail: CustomerChatDetail, query: string) {
-  const botMessage = [...detail.messages].reverse().find((message) => message.from === 'BOT');
-  if (!botMessage) return;
-  try {
-    const result = await searchArticles(query, { limit: 5 });
-    const chat = snapshot.history.find((entry) => entry.id === detail.id);
-    if (!chat) return;
-    const targetId = itemId(`message:${botMessage.id}`);
-    const items = chat.items.map((item) =>
-      item.kind === 'msg' && item.id === targetId
-        ? {
-            ...item,
-            articles: result.data.map(({ id, slug, title }: HelpArticleSummary) => ({
-              id,
-              slug,
-              title,
-            })),
-          }
-        : item,
-    );
-    const history = snapshot.history.map((entry) =>
-      entry.id === detail.id ? { ...entry, items } : entry,
-    );
-    publish({ ...snapshot, history, ...(snapshot.chatId === detail.id ? { items } : {}) });
-  } catch (error: unknown) {
-    publish({ ...snapshot, online: false });
   }
 }
 

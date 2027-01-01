@@ -174,6 +174,7 @@ Có ở `/auth/*` (theo IP, email, challenge), `/public/*` (theo IP và phiên) 
 - `POST /public/conversations/:id/solved` · `POST /public/conversations/:id/rating`
 - `GET /public/conversations/:id/events` (SSE)
 - `POST /public/chatbot/ask`
+- Chi tiết hội thoại `/public/chat/conversations*`: `waitingForTeam` (boolean) ở summary và detail; mỗi message có thể có `articles[]` (`id`, `slug`, `title`), lưu cùng tin nhắn.
 
 **staff**
 - `GET /staff/conversations?status=&assignee=&handledBy=&q=` · `GET /staff/conversations/:id`

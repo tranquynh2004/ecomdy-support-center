@@ -5,6 +5,7 @@ import {
   type StaffConversationMessage,
   type StaffConversationQuery,
   type StaffConversationSummary,
+  type CustomerChatArticle,
   type CustomerChatDetail,
   type CustomerChatSummary,
   type CommonIssuesPeriod,
@@ -105,6 +106,7 @@ function mapCustomerSummary(doc: ConversationDoc): CustomerChatSummary {
     title: doc.title ?? '',
     status: doc.status === 'SOLVED' || doc.status === 'CLOSED' ? doc.status : 'OPEN',
     updatedAt: doc.updatedAt.toISOString(),
+    waitingForTeam: doc.status === 'WAITING_FOR_TEAM',
   };
 }
 
@@ -206,6 +208,7 @@ export function createConversationsService(repository: ConversationRepository) {
           from: message.from === 'CUSTOMER' ? 'CUSTOMER' : 'BOT',
           text: message.text,
           sentAt: message.sentAt.toISOString(),
+          ...(message.articles?.length ? { articles: message.articles } : {}),
         })),
       rating: doc.customerRating
         ? {
@@ -293,10 +296,11 @@ export function createConversationsService(repository: ConversationRepository) {
       botAnswer: string | null,
       appealOffer: boolean,
       requestId?: string,
+      articles: CustomerChatArticle[] = [],
     ): Promise<CustomerChatDetail> {
       const doc = await repository.mutateCustomer(
         tokenHash,
-        { type: 'CREATE', text, botAnswer, appealOffer },
+        { type: 'CREATE', text, botAnswer, appealOffer, articles },
         requestId,
       );
       return customerDetailsFor(doc);
@@ -309,12 +313,20 @@ export function createConversationsService(repository: ConversationRepository) {
       botAnswer: string | null,
       appealOffer: boolean,
       requestId?: string,
+      articles: CustomerChatArticle[] = [],
     ): Promise<CustomerChatDetail> {
       const parsedId = objectIdSchema.safeParse(id);
       if (!parsedId.success) throw new DomainError('NOT_FOUND', 'Conversation not found.');
       const doc = await repository.mutateCustomer(
         tokenHash,
-        { type: 'SEND', conversationId: new ObjectId(parsedId.data), text, botAnswer, appealOffer },
+        {
+          type: 'SEND',
+          conversationId: new ObjectId(parsedId.data),
+          text,
+          botAnswer,
+          appealOffer,
+          articles,
+        },
         requestId,
       );
       return customerDetailsFor(doc);

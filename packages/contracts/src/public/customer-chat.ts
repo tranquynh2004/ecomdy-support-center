@@ -22,11 +22,19 @@ export const customerChatRatingInputSchema = z
   .refine((rating) => rating.done || rating.stars <= 3);
 export type CustomerChatRatingInput = z.infer<typeof customerChatRatingInputSchema>;
 
+export const customerChatArticleSchema = z.object({
+  id: z.string().min(1),
+  slug: z.string().min(1),
+  title: z.string(),
+});
+export type CustomerChatArticle = z.infer<typeof customerChatArticleSchema>;
+
 export const customerChatMessageSchema = z.object({
   id: z.string().min(1),
   from: z.enum(['BOT', 'CUSTOMER']),
   text: z.string(),
   sentAt: z.iso.datetime(),
+  articles: z.array(customerChatArticleSchema).optional(),
 });
 export type CustomerChatMessage = z.infer<typeof customerChatMessageSchema>;
 
@@ -42,6 +50,7 @@ export const customerChatSummarySchema = z.object({
   title: z.string(),
   status: customerChatStatusSchema,
   updatedAt: z.iso.datetime(),
+  waitingForTeam: z.boolean().optional(),
 });
 export type CustomerChatSummary = z.infer<typeof customerChatSummarySchema>;
 

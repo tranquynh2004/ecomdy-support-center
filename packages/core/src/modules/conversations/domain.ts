@@ -49,6 +49,7 @@ export type CustomerConversationMutation =
   | {
       type: 'CREATE';
       text: string;
+      articles?: MessageDoc['articles'];
       botAnswer: string | null;
       appealOffer: boolean;
     }
@@ -56,6 +57,7 @@ export type CustomerConversationMutation =
       type: 'SEND';
       conversationId: ObjectId;
       text: string;
+      articles?: MessageDoc['articles'];
       botAnswer: string | null;
       appealOffer: boolean;
     }

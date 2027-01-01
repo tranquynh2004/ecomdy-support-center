@@ -456,6 +456,12 @@ export function createMongoConversationRepository(deps: {
           throw new DomainError('CONFLICT', 'Conversation changed. Reload and try again.');
       }
 
+      if ((mutation.type === 'CREATE' || mutation.type === 'SEND') && mutation.articles?.length) {
+        const target =
+          messagesToInsert.findLast((message) => message.from === 'BOT') ?? messagesToInsert.at(-1);
+        if (target) target.articles = mutation.articles;
+      }
+
       if (messagesToInsert.length > 0) await messages.insertMany(messagesToInsert, { session });
       await deps.audit.record(
         {
