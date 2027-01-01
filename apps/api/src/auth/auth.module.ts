@@ -1,4 +1,15 @@
-import { Body, Controller, Get, HttpCode, Inject, Module, Post, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Logger,
+  Module,
+  Post,
+  Req,
+  Res,
+} from '@nestjs/common';
 import {
   requestEmailOtpSchema,
   verifyEmailOtpSchema,
@@ -17,6 +28,7 @@ import {
   ZodValidationPipe,
 } from '../security/security';
 import { clearSessionCookie, readSessionToken, sessionCookie, sessionCookieName } from './cookies';
+import { sendOtpEmail } from './otp-email';
 
 type AuthRequest = Request & { id?: string; principal?: Principal };
 
@@ -29,17 +41,20 @@ function currentPrincipal(request: AuthRequest): Principal {
   return request.principal;
 }
 
-function ensureLocalOtpEnabled(): string {
+function otpDelivery(): { fixedCode?: string } {
   const env = getEnv();
+  if (env.RESEND_API_KEY) return {};
   if (!env.LOCAL_EMAIL_OTP_AUTH_ENABLED || env.APP_ENV !== 'local')
     throw new DomainError('NOT_FOUND', 'Not found.');
   if (!env.LOCAL_STAFF_OTP)
     throw new DomainError('UPSTREAM_UNAVAILABLE', 'Authentication is temporarily unavailable.');
-  return env.LOCAL_STAFF_OTP;
+  return { fixedCode: env.LOCAL_STAFF_OTP };
 }
 
 @Controller('auth')
 export class AuthController {
+  private readonly logger = new Logger(AuthController.name);
+
   constructor(@Inject(CORE) private readonly core: Core) {}
 
   @AuthRoute()
@@ -50,9 +65,14 @@ export class AuthController {
     @Body(new ZodValidationPipe(requestEmailOtpSchema)) body: RequestEmailOtp,
     @Res({ passthrough: true }) response: Response,
   ): Promise<{ data: { challengeId: string } }> {
-    ensureLocalOtpEnabled();
+    const { fixedCode } = otpDelivery();
     response.setHeader('Cache-Control', 'no-store');
-    const challengeId = await this.core.identity.auth.requestOtp(body.email);
+    const { challengeId, code } = await this.core.identity.auth.requestOtp(body.email, fixedCode);
+    if (!fixedCode && code) {
+      void sendOtpEmail(getEnv(), body.email, code).catch((error: unknown) => {
+        this.logger.error({ err: error }, 'Sign-in code email failed');
+      });
+    }
     return { data: { challengeId } };
   }
 
@@ -65,12 +85,11 @@ export class AuthController {
     @Req() request: AuthRequest,
     @Res({ passthrough: true }) response: Response,
   ): Promise<{ data: StaffIdentity }> {
-    const configuredOtp = ensureLocalOtpEnabled();
+    otpDelivery();
     response.setHeader('Cache-Control', 'no-store');
     const result = await this.core.identity.auth.verifyOtp(
       body.challengeId,
       body.otp,
-      configuredOtp,
       requestId(request),
     );
     response.setHeader('Set-Cookie', sessionCookie(getEnv(), result.sessionToken));
