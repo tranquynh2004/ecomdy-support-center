@@ -132,7 +132,7 @@ export function SignIn() {
           <p className={s.lead}>
             {step === 'email'
               ? 'Enter your work email to continue.'
-              : 'Enter the six-digit local code configured by your API operator.'}
+              : 'Enter the six-digit code we sent to your email.'}
           </p>
         </div>
         {step === 'email' ? (
@@ -194,7 +194,7 @@ export function SignIn() {
         )}
         {step === 'otp' && (
           <p className={s.needAccess} role="status">
-            If the email is eligible for local access, use the same local code to continue.
+            If this email has access, a code is on its way. It expires in 5 minutes.
           </p>
         )}
       </div>
@@ -206,7 +206,7 @@ export default SignIn;
 
 function errorMessage(reason: unknown): string {
   if (reason instanceof ApiError) {
-    if (reason.status === 404) return 'Local email sign-in is not enabled for this environment.';
+    if (reason.status === 404) return 'Email sign-in is not enabled for this environment.';
     return reason.message;
   }
   return 'Sign-in could not be completed. Try again.';

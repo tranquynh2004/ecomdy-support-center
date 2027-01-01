@@ -62,7 +62,7 @@ Quy tắc kèm theo:
 
 Review sẽ trích dẫn theo mã.
 
-- **INV-1 Đăng nhập Lark.** Admin chỉ được cấp session qua đúng chuỗi: `challenge` → `PENDING` (chờ duyệt trong Lark) → `APPROVED` → trình duyệt đã tạo challenge gọi `complete` → mới `Set-Cookie`. Bấm nút "Đăng nhập Lark" **không bao giờ** tự đăng nhập. Callback của Lark **không bao giờ** tạo session. Chi tiết ở `ARCHITECTURE.md` §6.
+- **INV-1 Đăng nhập email OTP.** Session staff chỉ được cấp sau khi xác minh đúng mã 6 số dùng một lần (hết hạn 5 phút, tối đa 5 lần sai) gửi tới email của tài khoản đang hoạt động. Không có mật khẩu. Phản hồi xin mã không được tiết lộ email có tồn tại hay không. Chi tiết ở `docs/adr/0008-email-otp-staff-auth.md`.
 - **INV-2 Chat tách khỏi auth admin.** Luồng `/help` dùng cookie khách riêng (`__Host-ecomdy_chat`), middleware riêng, nhóm route `/api/v1/public/*`. Cookie admin không được chấp nhận ở route public và ngược lại.
 - **INV-3 Phạm vi partner.** Dữ liệu thuộc partner chỉ hiển thị cho agent của partner đó và (khi đã escalate) cho Ecomdy. Mọi truy vấn collection có `partnerId` bắt buộc nhận `Scope`. Partner A không bao giờ đọc được dữ liệu partner B, kể cả khi biết `id`.
 - **INV-4 Web không chạm hạ tầng.** Web không truy cập MongoDB, Redis hay queue. Mọi thay đổi dữ liệu đi qua `apps/api`.

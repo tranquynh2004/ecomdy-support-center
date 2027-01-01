@@ -328,5 +328,26 @@ describe.skipIf(!redisUrl || !mongoUri)(
       }
       expect(verifyStatuses[10]).toBe(429);
     });
+
+    it('issues a random single-use code with a resend cooldown when email delivery is used', async () => {
+      const auth = createCore({
+        mongo: mongo.client,
+        db: mongo.db,
+        redis,
+        keys,
+        now: () => new Date(),
+      }).identity.auth;
+      const known = await auth.requestOtp('agent@ecomdy.local');
+      expect(known.code).toMatch(/^\d{6}$/);
+      await expect(auth.requestOtp('agent@ecomdy.local')).rejects.toMatchObject({
+        code: 'RATE_LIMITED',
+      });
+      expect((await auth.requestOtp('nobody@ecomdy.local')).code).toBeNull();
+      const session = await auth.verifyOtp(known.challengeId, known.code!);
+      expect(session.user.email).toBe('agent@ecomdy.local');
+      await expect(auth.verifyOtp(known.challengeId, known.code!)).rejects.toMatchObject({
+        code: 'CHALLENGE_EXPIRED',
+      });
+    });
   },
 );

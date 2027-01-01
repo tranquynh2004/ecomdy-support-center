@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { agentRoleSchema, agentSideSchema } from '@ecomdy/contracts';
 import type { StaffIdentity } from '@ecomdy/contracts';
 import type { Keys } from '@ecomdy/redis';
@@ -11,6 +11,7 @@ import type { AuditService } from '../audit';
 
 const CHALLENGE_TTL_SECONDS = 5 * 60;
 const MAX_FAILED_OTP_ATTEMPTS = 5;
+const RESEND_COOLDOWN_SECONDS = 60;
 const SESSION_IDLE_TTL_SECONDS = 30 * 60;
 const SESSION_ABSOLUTE_TTL_SECONDS = 12 * 60 * 60;
 
@@ -65,7 +66,7 @@ const createChallengeScript = `
 if redis.call('EXISTS', KEYS[1]) == 1 then
   return 0
 end
-redis.call('HSET', KEYS[1], 'userId', ARGV[1], 'attempts', 0)
+redis.call('HSET', KEYS[1], 'userId', ARGV[1], 'codeHash', ARGV[3], 'attempts', 0)
 redis.call('EXPIRE', KEYS[1], ARGV[2])
 return 1
 `;
@@ -146,6 +147,10 @@ function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
+function codeHash(challengeId: string, code: string): string {
+  return sha256(`${challengeId}:${code}`);
+}
+
 function principalFor(user: StaffUserDoc): StaffPrincipal {
   return {
     type: 'STAFF',
@@ -213,31 +218,46 @@ export function createIdentityAuthService(deps: {
   }
 
   return {
-    async requestOtp(email: string): Promise<string> {
+    async requestOtp(
+      email: string,
+      fixedCode?: string,
+    ): Promise<{ challengeId: string; code: string | null }> {
+      if (!fixedCode) {
+        const allowed = await deps.redis.set(
+          deps.keys.session(sha256(`email-otp-cooldown:${email}`)),
+          '1',
+          'EX',
+          RESEND_COOLDOWN_SECONDS,
+          'NX',
+        );
+        if (!allowed)
+          throw new DomainError('RATE_LIMITED', 'Wait a minute before asking for another code.');
+      }
       const user = await users.findOne({ email, isActive: true });
       const challengeId = randomBytes(32).toString('hex');
+      const code = fixedCode ?? String(randomInt(0, 1_000_000)).padStart(6, '0');
       const result = await deps.redis.eval(
         createChallengeScript,
         1,
         challengeKey(challengeId),
         user?._id.toHexString() ?? '',
         String(CHALLENGE_TTL_SECONDS),
+        codeHash(challengeId, code),
       );
       if (integerResult(result) !== 1)
         throw new DomainError('UPSTREAM_UNAVAILABLE', 'Authentication is temporarily unavailable.');
-      return challengeId;
+      return { challengeId, code: user ? code : null };
     },
 
     async verifyOtp(
       challengeId: string,
       suppliedOtp: string,
-      configuredOtp: string,
       requestId?: string,
     ): Promise<{ sessionToken: string; user: StaffIdentity }> {
-      const expected = Buffer.from(configuredOtp);
-      const supplied = Buffer.from(suppliedOtp);
-      const otpMatches = expected.length === supplied.length && timingSafeEqual(expected, supplied);
       const key = challengeKey(challengeId);
+      const expected = Buffer.from((await deps.redis.hget(key, 'codeHash')) ?? '');
+      const supplied = Buffer.from(codeHash(challengeId, suppliedOtp));
+      const otpMatches = expected.length === supplied.length && timingSafeEqual(expected, supplied);
       const storedUserId = otpMatches ? await deps.redis.hget(key, 'userId') : null;
       const user =
         storedUserId && /^[a-f0-9]{24}$/.test(storedUserId)
