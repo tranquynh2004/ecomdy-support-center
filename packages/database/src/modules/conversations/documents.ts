@@ -74,6 +74,7 @@ export const messageDocSchema = z.object({
   sentAt: z.date(),
   agentId: objectIdSchema.optional(),
   articleIds: z.array(z.string()).optional(),
+  articles: z.array(z.object({ id: z.string(), slug: z.string(), title: z.string() })).optional(),
   visibility: z.enum(['PUBLIC', 'INTERNAL']).optional(),
   authorSide: z.enum(['ECOMDY', 'PARTNER']).optional(),
   authorPartnerId: objectIdSchema.nullable().optional(),

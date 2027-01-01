@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useEffect,
   useId,
   useRef,
@@ -102,43 +103,46 @@ export function MessageLog({
         const prevSide =
           prev && prev.kind === 'msg' ? (prev.from === 'customer' ? 'customer' : 'bot') : null;
         return (
-          <li
-            key={it.id}
-            className={[s.msg, s[side], prevSide !== side && s.runStart].filter(Boolean).join(' ')}
-          >
-            <div className={s.bubble}>
-              {it.text}
-              {it.files && <SentFiles names={it.files} />}
-            </div>
+          <Fragment key={it.id}>
+            <li
+              className={[s.msg, s[side], prevSide !== side && s.runStart]
+                .filter(Boolean)
+                .join(' ')}
+            >
+              <div className={s.bubble}>
+                {it.text}
+                {it.files && <SentFiles names={it.files} />}
+              </div>
+              {it.failed && (
+                <span className={s.failed} role="alert">
+                  ⚠ Not sent.{' '}
+                  <button type="button" onClick={() => engine.retry(it.id)}>
+                    Try again
+                  </button>
+                </span>
+              )}
+            </li>
             {it.articles && it.articles.length > 0 && (
-              <ul className={s.articles} aria-label="Help articles">
-                {it.articles.map((art) => (
-                  <li key={art.id}>
-                    <Link
-                      href={`/help/articles/${art.slug}`}
-                      className={s.article}
-                      onClick={onArticle}
-                    >
-                      <FileTextIcon size={16} />
-                      <span>{art.title}</span>
-                      <ChevronRightIcon size={16} />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <li className={[s.msg, s.bot].join(' ')}>
+                <ul className={s.articles} aria-label="Help articles">
+                  {it.articles.map((art) => (
+                    <li key={art.id}>
+                      <Link
+                        href={`/help/articles/${art.slug}`}
+                        className={s.article}
+                        onClick={onArticle}
+                      >
+                        <FileTextIcon size={16} />
+                        <span>{art.title}</span>
+                        <ChevronRightIcon size={16} />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                {it === lastItem && !typing && <QuickReplies engine={engine} step={step} />}
+              </li>
             )}
-            {it.failed && (
-              <span className={s.failed} role="alert">
-                ⚠ Not sent.{' '}
-                <button type="button" onClick={() => engine.retry(it.id)}>
-                  Try again
-                </button>
-              </span>
-            )}
-            {it === lastMsg && !typing && !endsWithRating && !waitsForWords(it, step) && (
-              <QuickReplies engine={engine} step={step} />
-            )}
-          </li>
+          </Fragment>
         );
       })}
       {actionError && (
@@ -309,7 +313,15 @@ function focusStar(group: HTMLElement, n: number) {
 function QuickReplies({ engine, step }: { engine: ChatEngine; step: ChatEngine['step'] }) {
   if (step === 'handed') {
     return (
-      <div className={s.replies}>
+      <div
+        className={s.replies}
+        style={{
+          alignSelf: 'flex-start',
+          justifyContent: 'flex-start',
+          marginLeft: 0,
+          marginRight: 'auto',
+        }}
+      >
         <button type="button" className={s.replySecondary} onClick={engine.solved}>
           That fixed it
         </button>
@@ -318,7 +330,15 @@ function QuickReplies({ engine, step }: { engine: ChatEngine; step: ChatEngine['
   }
   if (step === 'answered' || step === 'open') {
     return (
-      <div className={s.replies}>
+      <div
+        className={s.replies}
+        style={{
+          alignSelf: 'flex-start',
+          justifyContent: 'flex-start',
+          marginLeft: 0,
+          marginRight: 'auto',
+        }}
+      >
         <button type="button" className={s.replySecondary} onClick={engine.solved}>
           That fixed it
         </button>
@@ -330,7 +350,15 @@ function QuickReplies({ engine, step }: { engine: ChatEngine; step: ChatEngine['
   }
   if (step === 'appealOffer') {
     return (
-      <div className={s.replies}>
+      <div
+        className={s.replies}
+        style={{
+          alignSelf: 'flex-start',
+          justifyContent: 'flex-start',
+          marginLeft: 0,
+          marginRight: 'auto',
+        }}
+      >
         <button type="button" className={s.replyPrimary} onClick={engine.startAppeal}>
           Start appeal
         </button>
@@ -345,7 +373,15 @@ function QuickReplies({ engine, step }: { engine: ChatEngine; step: ChatEngine['
   }
   if (step === 'appealDecided') {
     return (
-      <div className={s.replies}>
+      <div
+        className={s.replies}
+        style={{
+          alignSelf: 'flex-start',
+          justifyContent: 'flex-start',
+          marginLeft: 0,
+          marginRight: 'auto',
+        }}
+      >
         <button type="button" className={s.replySecondary} onClick={engine.askAboutAppeal}>
           Ask a question
         </button>
@@ -354,7 +390,15 @@ function QuickReplies({ engine, step }: { engine: ChatEngine; step: ChatEngine['
   }
   if (step === 'email') {
     return (
-      <div className={s.replies}>
+      <div
+        className={s.replies}
+        style={{
+          alignSelf: 'flex-start',
+          justifyContent: 'flex-start',
+          marginLeft: 0,
+          marginRight: 'auto',
+        }}
+      >
         <button type="button" className={s.replySecondary} onClick={engine.skipEmail}>
           Skip, I&apos;ll check back here
         </button>
@@ -363,7 +407,15 @@ function QuickReplies({ engine, step }: { engine: ChatEngine; step: ChatEngine['
   }
   if (step === 'solved') {
     return (
-      <div className={s.replies}>
+      <div
+        className={s.replies}
+        style={{
+          alignSelf: 'flex-start',
+          justifyContent: 'flex-start',
+          marginLeft: 0,
+          marginRight: 'auto',
+        }}
+      >
         <button type="button" className={s.replySecondary} onClick={engine.askSomethingElse}>
           Ask something else
         </button>

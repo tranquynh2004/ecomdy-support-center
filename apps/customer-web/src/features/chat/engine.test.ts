@@ -42,6 +42,7 @@ describe('customer chat actions', () => {
     vi.resetModules();
     const handedOffDetail: CustomerChatDetail = {
       ...detail,
+      waitingForTeam: true,
       messages: [
         ...detail.messages,
         {
@@ -166,5 +167,56 @@ describe('customer chat actions', () => {
     expect(engine.items.some((item) => item.kind === 'appealForm')).toBe(true);
     expect(engine.appealDrafts.get(String(form.id))).toEqual(draft);
     expect(getCustomerChat).toHaveBeenCalledOnce();
+  });
+
+  it('accepts each message, keeps server articles and keeps the waiting status from history', async () => {
+    vi.resetModules();
+    const article = { id: 'a1', slug: 'top-up', title: 'Top up' };
+    const waiting: CustomerChatDetail = {
+      ...detail,
+      waitingForTeam: true,
+      messages: detail.messages.map((message) =>
+        message.from === 'BOT' ? { ...message, articles: [article] } : message,
+      ),
+    };
+    const summary = {
+      id: detail.id,
+      title: detail.title,
+      status: detail.status,
+      updatedAt: detail.updatedAt,
+      waitingForTeam: true,
+    };
+    vi.doMock('./chat-api', () => ({
+      ensureChatSession: async () => {},
+      listCustomerChats: async () => [summary],
+      newIdempotencyKey: () => 'test-key-123',
+      startCustomerChat: async () => waiting,
+      sendCustomerMessage: async () => waiting,
+    }));
+    vi.doMock('react', () => ({
+      useEffect: (effect: () => void) => effect(),
+      useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
+    }));
+    vi.stubGlobal('document', {
+      visibilityState: 'hidden',
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    });
+
+    const { useChat, chatStatus } = await import('./engine');
+    useChat();
+    await settleAsyncWork();
+    const [saved] = useChat().engine.history;
+    expect(saved && chatStatus(saved)).toBe('looking');
+
+    expect(useChat().engine.send('First')).toBe('ok');
+    await settleAsyncWork();
+    expect(useChat().engine.step).toBe('handed');
+    expect(useChat().engine.send('Second')).toBe('ok');
+    await settleAsyncWork();
+    expect(useChat().engine.items).toContainEqual(
+      expect.objectContaining({ from: 'bot', articles: [article] }),
+    );
+    vi.unstubAllGlobals();
   });
 });
