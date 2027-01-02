@@ -815,3 +815,17 @@
     transition: none;
   }
 }
+
+.hero {
+  scroll-margin-top: 88px;
+}
+.onlineDot,
+.offlineDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #16a34a;
+}
+.offlineDot {
+  background: #9ca3af;
+}

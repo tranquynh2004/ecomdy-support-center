@@ -43,6 +43,7 @@ function toSummary(article: ArticleRecord, categories: CategoryRecord[]): HelpAr
     category: { slug: category.slug, name: category.name },
     updatedAt: article.updatedAt.toISOString(),
     change: article.change,
+    ...(article.readMinutes ? { readMinutes: article.readMinutes } : {}),
   };
 }
 

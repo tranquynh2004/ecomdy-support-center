@@ -74,6 +74,15 @@ export function HeroChat({ intro, below }: { intro: IntroPhase; below?: ReactNod
     };
   }, [setInline, setInlineVisible]);
 
+  useEffect(() => {
+    const focusFromLink = () => {
+      if (window.location.hash === '#chat') input.current?.focus({ preventScroll: true });
+    };
+    focusFromLink();
+    window.addEventListener('hashchange', focusFromLink);
+    return () => window.removeEventListener('hashchange', focusFromLink);
+  }, []);
+
   // Flowing border on the message box (as on v1's Ask panel); draws itself round once after the intro.
   const box = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLSpanElement>(null);
@@ -163,7 +172,12 @@ export function HeroChat({ intro, below }: { intro: IntroPhase; below?: ReactNod
         variant="hero"
         welcome={!started}
         examples={EXAMPLES}
-        status={<span className={s.statusText}>Ask a question to get help.</span>}
+        status={
+          <span className={s.statusText}>
+            <span className={online ? s.onlineDot : s.offlineDot} aria-hidden="true" />
+            {online ? 'Online · replies within ~4 hrs' : 'Offline'}
+          </span>
+        }
       />
     </div>
   );
@@ -223,6 +237,7 @@ export function HeroChat({ intro, below }: { intro: IntroPhase; below?: ReactNod
         onClear={clearAll}
       />
       <div
+        id="chat"
         ref={root}
         className={[
           s.hero,

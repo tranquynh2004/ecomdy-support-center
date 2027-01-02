@@ -20,6 +20,11 @@ const SORTS: Record<'order' | 'popular' | 'updated', Sort> = {
   updated: { updatedAt: -1, _id: 1 },
 };
 
+const readMinutesOf = (body: string) =>
+  Math.max(1, Math.round(body.split(/\s+/).filter(Boolean).length / 200));
+
+const RELEVANCE_RATIO = 0.25;
+
 const toRecord = ({ _id, slug, categoryId, title, summary, updatedAt, change }: HelpArticleDoc) =>
   ({ id: _id, slug, categoryId, title, summary, updatedAt, change }) satisfies ArticleRecord;
 
@@ -66,21 +71,26 @@ export function createMongoHelpCenterRepository(
     async listArticles({ categoryId, sort, skip, limit }) {
       const filter = published(categoryId);
       if (sort === 'popular') filter.popularRank = { $type: 'number' };
-      const docs = await articles
-        .find(filter, { projection: withoutBody })
-        .sort(SORTS[sort])
-        .skip(skip)
-        .limit(limit)
-        .toArray();
-      return docs.map(toRecord);
+      const docs = await articles.find(filter).sort(SORTS[sort]).skip(skip).limit(limit).toArray();
+      return docs.map((doc) => ({ ...toRecord(doc), readMinutes: readMinutesOf(doc.body) }));
     },
 
     async searchArticles({ categoryId, text, skip, limit }) {
       const docs = await articles
-        .find({ ...published(categoryId), $text: { $search: text } }, { projection: withoutBody })
-        .sort({ score: { $meta: 'textScore' }, _id: 1 })
-        .skip(skip)
-        .limit(limit)
+        .aggregate<HelpArticleDoc>([
+          { $match: { ...published(categoryId), $text: { $search: text } } },
+          { $addFields: { score: { $meta: 'textScore' } } },
+          { $setWindowFields: { output: { topScore: { $max: '$score' } } } },
+          {
+            $match: {
+              $expr: { $gte: ['$score', { $multiply: ['$topScore', RELEVANCE_RATIO] }] },
+            },
+          },
+          { $sort: { score: -1, _id: 1 } },
+          { $skip: skip },
+          { $limit: limit },
+          { $project: { body: 0, score: 0, topScore: 0 } },
+        ])
         .toArray();
       return docs.map(toRecord);
     },

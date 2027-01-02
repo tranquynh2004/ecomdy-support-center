@@ -237,3 +237,7 @@
     padding: var(--space-2) var(--space-3);
   }
 }
+
+a.askButton {
+  text-decoration: none;
+}

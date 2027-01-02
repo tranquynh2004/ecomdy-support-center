@@ -98,6 +98,22 @@ describe.skipIf(!mongoUri || !redisUrl)('public help API', () => {
     expect((await fetch(`${base}/articles?limit=1000`)).status).toBe(422);
   });
 
+  it('drops weak body-only matches and returns topic and reading time', async () => {
+    const { helpCenter } = createCore({
+      mongo: mongo.client,
+      db: mongo.db,
+      redis,
+      keys: createKeys('local'),
+      now: () => new Date(),
+    });
+    const found = await helpCenter.search({ q: 'suspended', limit: 10 });
+    expect(found.data.map((article) => article.slug)).toHaveLength(2);
+    expect(found.data.some((article) => /top.?up/i.test(article.title))).toBe(false);
+    const popular = await helpCenter.listArticles({ sort: 'popular', limit: 6 });
+    expect(popular.data[0]?.readMinutes).toBeGreaterThan(0);
+    expect(popular.data[0]?.category.name).toBeTruthy();
+  });
+
   it('rate limits search', async () => {
     expect((await fetch(`${base}/search?q=invoice`)).status).toBe(200);
     expect((await fetch(`${base}/search?q=a`)).status).toBe(422);

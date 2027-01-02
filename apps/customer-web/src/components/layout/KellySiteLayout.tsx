@@ -146,9 +146,15 @@ function Header() {
       {menuOpen && (
         <nav id="mobile-menu" aria-label="Main" className={s.mobileMenu}>
           {links()}
-          <button type="button" disabled>
-            Chat support coming soon
-          </button>
+          <Link
+            href="/help#chat"
+            onClick={() => {
+              setMenuOpen(false);
+              document.querySelector<HTMLTextAreaElement>('#chat textarea')?.focus();
+            }}
+          >
+            Chat with {env.NEXT_PUBLIC_ASSISTANT_NAME}
+          </Link>
         </nav>
       )}
     </header>

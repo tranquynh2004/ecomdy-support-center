@@ -41,7 +41,7 @@ export function ServicePage({
         />
       </div>
       <aside className={s.side}>
-        <ChatFrame variant="compact" trigger="ask-card" />
+        <ChatFrame variant="compact" />
       </aside>
     </div>
   );
