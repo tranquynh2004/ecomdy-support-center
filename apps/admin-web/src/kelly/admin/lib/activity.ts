@@ -1,21 +1,6 @@
 /**
- * "Recent activity" on the Overview: a fake activity api, in the same style as the shared fake api.
- *
- * - getActivity(viewer, { limit }) resolves after 400ms. To test the error state, in the browser console (dev):
- *   activity.fail(true) → every call fails until activity.fail(false). (Sticky on purpose: React's dev double-run
- *   would swallow a one-shot "fail next".) activity.setDelay(3000) → a long loading state.
- * - addActivity(event) puts a new event on top. lib/store calls it after every admin action
- *   (Assign, Send reply, Internal note, Ask for more info, Solve, Escalate, Send back, Unblock, Keep block, auto-escalation);
- *   Request detail calls it after "Add to chatbot answers".
- * - Seed events: ~17 real ones from the fake data (real request ids, people, times), built once from the api
- *   when the app loads, so every time matches the request it points to.
- *
- * Privacy (decided once, when the event happens, from the request at that moment):
- * - A partner sees only its own requests' events, never an appeal Ecomdy decides, and never Ecomdy's internal
- *   work (assign, notes). Ecomdy's replies, solves and send-backs show as "Ecomdy team".
- * - Ecomdy sees only its own requests (incl. appeals of blocks it placed) and partner requests escalated to it
- *   (from the moment they were escalated, plus the send-back itself). Nothing from before the escalation.
- * In memory only, like the fake api: reloading the page resets it.
+ * "Recent activity" on the Overview, read from the api's audit log (GET /staff/activity).
+ * The api limits it to the requests this side may see. addActivity() only tells open lists to re-read.
  */
 import { useSyncExternalStore } from 'react';
 import { api } from './adminApi';
@@ -62,11 +47,6 @@ export interface NewActivity {
   time?: string;
 }
 
-interface StoredActivity extends NewActivity {
-  id: ID;
-  time: string;
-}
-
 /** One row as a viewer sees it. */
 export interface ActivityEvent {
   id: ID;
@@ -87,41 +67,30 @@ export interface ActivityEvent {
   href: string | null;
 }
 
-// ---------- Store ----------
+// ---------- Change signal ----------
 
-let events: StoredActivity[] = [];
-let nextId = 1;
 let version = 0;
 const listeners = new Set<() => void>();
-const notify = () => {
-  version++;
-  listeners.forEach((fn) => fn());
-};
 const subscribe = (fn: () => void) => {
   listeners.add(fn);
   return () => {
     listeners.delete(fn);
   };
 };
+const notify = () => {
+  version++;
+  listeners.forEach((fn) => fn());
+};
 
-/** Changes when an event is added. Use it as an effect dependency to re-read. */
+/** Changes after an action. Use it as an effect dependency to re-read. */
 export function useActivityVersion(): number {
   return useSyncExternalStore(subscribe, () => version);
 }
 
-/** Returns a function that takes the event out again (Undo). */
-export function addActivity(event: NewActivity): () => void {
-  const stored: StoredActivity = {
-    ...event,
-    id: `ev-${nextId++}`,
-    time: event.time ?? new Date().toISOString(),
-  };
-  events = [stored, ...events];
+/** The api records the event itself; this only makes lists re-read. Returns the same for Undo. */
+export function addActivity(_event: NewActivity): () => void {
   notify();
-  return () => {
-    events = events.filter((e) => e !== stored);
-    notify();
-  };
+  return notify;
 }
 
 /** Ecomdy staff do these to a partner's escalated request in front of the partner (chat + status). Everything else stays internal. */
@@ -180,145 +149,18 @@ export function autoEscalatedActivity(c: Conversation): NewActivity {
   };
 }
 
-// ---------- Seed events (real requests from the fake data) ----------
-
-type Anchor = (c: Conversation) => string | undefined;
-const created: Anchor = (c) => c.createdAt;
-const escalatedAt: Anchor = (c) => c.escalation?.at;
-const updated: Anchor = (c) => c.updatedAt;
-/** The first message this person sent in the chat. */
-const firstReplyBy =
-  (agentId: ID): Anchor =>
-  (c) =>
-    c.messages.find((m) => m.from === 'team' && m.agentId === agentId)?.sentAt;
-
-interface Seed {
-  type: ActivityType;
-  by: 'chatbot' | 'system' | ID;
-  id: ID;
-  at: Anchor;
-}
-
-const SEEDS: Seed[] = [
-  // Brightway Ads (Hoa's team)
-  { type: 'new_request', by: 'chatbot', id: 'c-10', at: created },
-  { type: 'new_request', by: 'chatbot', id: 'c-11', at: created },
-  { type: 'asked_info', by: 'a-hoa', id: 'c-6', at: firstReplyBy('a-hoa') },
-  { type: 'escalated', by: 'a-hoa', id: 'c-2', at: escalatedAt },
-  { type: 'escalated', by: 'a-mai', id: 'c-23', at: escalatedAt },
-  { type: 'escalated', by: 'a-mai', id: 'c-15', at: escalatedAt },
-  { type: 'auto_escalated', by: 'system', id: 'c-26', at: escalatedAt },
-  { type: 'sent_back', by: 'a-minh', id: 'c-8', at: escalatedAt },
-  // Nova Growth
-  { type: 'new_request', by: 'chatbot', id: 'c-7', at: created },
-  { type: 'escalated', by: 'a-vy', id: 'c-24', at: escalatedAt },
-  { type: 'escalated', by: 'a-tuan', id: 'c-25', at: escalatedAt },
-  { type: 'escalated', by: 'a-tuan', id: 'c-27', at: escalatedAt },
-  // Ecomdy's own customers
-  { type: 'new_request', by: 'chatbot', id: 'c-16', at: created },
-  { type: 'new_request', by: 'chatbot', id: 'c-17', at: created },
-  { type: 'replied', by: 'a-linh', id: 'c-3', at: firstReplyBy('a-linh') },
-  { type: 'asked_info', by: 'a-linh', id: 'c-20', at: updated },
-  { type: 'replied', by: 'a-minh', id: 'c-19', at: firstReplyBy('a-minh') },
-  { type: 'solved', by: 'a-minh', id: 'c-21', at: updated },
-];
-
-/**
- * Builds the seed events once, from every side's requests as the api has them when the app loads
- * (so a Brightway session still has Nova's escalations ready for Ecomdy later). Retried on the next read if it fails.
- */
-let seeding: Promise<void> | null = null;
-function ensureSeeded(): Promise<void> {
-  seeding ??= (async () => {
-    const [partners, agents] = await Promise.all([api.listPartners(), api.listAgents()]);
-    const viewers: AdminViewer[] = [
-      { side: 'ecomdy', agentId: agents.find((a) => a.team === 'ecomdy')?.id ?? '' },
-      ...partners.flatMap((p): AdminViewer[] => {
-        const a = agents.find((x) => x.partnerId === p.id);
-        return a ? [{ side: 'partner', partnerId: p.id, agentId: a.id }] : [];
-      }),
-    ];
-    const lists = await Promise.all(viewers.map((v) => api.listConversations(v)));
-    const byId = new Map(lists.flat().map((c) => [c.id, c]));
-    const seeded = SEEDS.flatMap((s): StoredActivity[] => {
-      const c = byId.get(s.id);
-      const time = c && s.at(c);
-      // Skip anything the data dates in the future (e.g. c-8's send-back is moved past now by the mock's time shift).
-      if (!c || !time || time > new Date().toISOString()) return [];
-      const actor: ActivityActor =
-        s.by === 'chatbot' || s.by === 'system'
-          ? { kind: s.by }
-          : { kind: 'person', agentId: s.by };
-      const side =
-        s.by === 'chatbot' || s.by === 'system'
-          ? 'bot'
-          : agents.find((a) => a.id === s.by)?.team === 'ecomdy'
-            ? 'ecomdy'
-            : 'partner';
-      return [
-        {
-          id: `ev-seed-${s.type}-${s.id}`,
-          type: s.type,
-          actor,
-          requestId: c.id,
-          requestTitle: requestTitle(c),
-          partnerId: c.partnerId,
-          // An escalation step on a request that's since moved on is still visible to both sides that took part.
-          visibleTo:
-            s.type === 'sent_back' || s.type === 'escalated' || s.type === 'auto_escalated'
-              ? { partner: true, ecomdy: true }
-              : audienceFor(s.type, side, c),
-          time,
-        },
-      ];
-    });
-    events = [...events, ...seeded].sort((a, b) => b.time.localeCompare(a.time));
-    notify();
-  })().catch((e) => {
-    seeding = null;
-    throw e;
-  });
-  return seeding;
-}
-// Start at once, so the seeds are read before anyone changes a request.
-ensureSeeded().catch(() => {});
-
-// ---------- Fake api ----------
-
-let delayMs = 400;
-let failing = false;
-
-/** Test helpers, like api.dev: fail(true) → getActivity fails until fail(false); setDelay(ms) → slow it down. */
-export const activityDev = {
-  fail: (on = true) => {
-    failing = on;
-  },
-  setDelay: (ms: number) => {
-    delayMs = ms;
-  },
-};
-
 function actorFor(
-  e: StoredActivity,
+  id: ID | null,
   viewer: AdminViewer,
   agents: Agent[],
 ): Pick<ActivityEvent, 'actor' | 'actorKind' | 'isMe'> {
-  if (e.actor.kind === 'chatbot') return { actor: 'Chatbot', actorKind: 'chatbot', isMe: false };
-  if (e.actor.kind === 'system') return { actor: 'System', actorKind: 'system', isMe: false };
-  const id = e.actor.agentId;
+  if (!id) return { actor: 'Chatbot', actorKind: 'chatbot', isMe: false };
   const a = agents.find((x) => x.id === id);
-  // A partner never sees Ecomdy staff names (their owner is "Ecomdy team" everywhere).
-  if (viewer.side === 'partner' && a?.team === 'ecomdy')
+  if (viewer.side === 'partner' && !a)
     return { actor: ESCALATION_OWNER, actorKind: 'team', isMe: false };
   return { actor: a?.firstName ?? 'Someone', actorKind: 'person', isMe: id === viewer.agentId };
 }
 
-const canSee = (viewer: AdminViewer, e: StoredActivity) =>
-  viewer.side === 'partner'
-    ? e.visibleTo.partner && e.partnerId === viewer.partnerId
-    : e.visibleTo.ecomdy;
-
-/** The latest `limit` events this viewer may see, newest first. Resolves after 400ms. */
 // ---------- Loaded during the welcome after sign-in (with the Overview), so Recent activity opens filled ----------
 let prefetchedActivity: { key: string; limit: number; items: ActivityEvent[] } | null = null;
 const activityKey = (v: AdminViewer) =>
@@ -347,36 +189,33 @@ export async function getActivity(
   viewer: AdminViewer,
   { limit = 8 }: { limit?: number } = {},
 ): Promise<ActivityEvent[]> {
-  const wait = new Promise((r) => setTimeout(r, delayMs));
-  const [, conversations, agents, partners] = await Promise.all([
-    ensureSeeded(),
+  const [events, conversations, agents, partners] = await Promise.all([
+    api.listActivity(limit),
     api.listConversations(viewer),
     api.listAgents(),
     api.listPartners(),
-    wait,
   ]);
-  if (failing) throw new Error("Couldn't load activity.");
   const open = new Map(conversations.filter((c) => isShownTo(viewer, c)).map((c) => [c.id, c]));
-  return events
-    .filter((e) => canSee(viewer, e))
-    .slice(0, limit)
-    .map((e) => {
-      const c = open.get(e.requestId);
-      return {
+  return events.flatMap((e) => {
+    const c = open.get(e.requestId);
+    if (!c) return [];
+    return [
+      {
         id: e.id,
         type: e.type,
-        ...actorFor(e, viewer, agents),
+        ...actorFor(e.actorId, viewer, agents),
         requestId: e.requestId,
-        requestTitle: c ? requestTitle(c) : e.requestTitle,
+        requestTitle: requestTitle(c),
         partner:
           viewer.side === 'ecomdy'
-            ? (partners.find((p) => p.id === e.partnerId)?.name ?? null)
+            ? (partners.find((p) => p.id === c.partnerId)?.name ?? null)
             : null,
-        time: e.time,
-        ...(e.assigneeId
+        time: e.at,
+        ...(e.assigneeId && e.assigneeId !== e.actorId
           ? { assignee: agents.find((a) => a.id === e.assigneeId)?.firstName ?? 'someone' }
           : {}),
-        href: c ? requestPath(viewer, c) : null,
-      };
-    });
+        href: requestPath(viewer, c),
+      },
+    ];
+  });
 }

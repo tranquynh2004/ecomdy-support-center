@@ -110,6 +110,16 @@ function mapCustomerSummary(doc: ConversationDoc): CustomerChatSummary {
   };
 }
 
+export function startOfWeek(now: Date): Date {
+  const offset = 7 * 60 * 60 * 1000;
+  const local = new Date(now.getTime() + offset);
+  const sinceMonday = (local.getUTCDay() + 6) % 7;
+  return new Date(
+    Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() - sinceMonday) -
+      offset,
+  );
+}
+
 export function createConversationsService(repository: ConversationRepository) {
   const commonIssueText: Record<IssueType, { topic: string; question: string }> = {
     PAYMENT: { topic: 'Payment support', question: 'How can I resolve a payment issue?' },
@@ -124,10 +134,12 @@ export function createConversationsService(repository: ConversationRepository) {
   async function commonIssues(principal: Principal, period: CommonIssuesPeriod, now = new Date()) {
     if (!can(principal, 'READ', { kind: 'common-issues', partnerId: null }))
       throw new DomainError('FORBIDDEN', 'Common issues are available to Ecomdy staff only.');
-    const duration = period === 'week' ? 7 : 30;
-    const groups = await repository.aggregateCommonIssues(
-      new Date(now.getTime() - duration * 24 * 60 * 60 * 1000),
-    );
+    const since =
+      period === 'week' ? startOfWeek(now) : new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const [groups, created] = await Promise.all([
+      repository.aggregateCommonIssues(since),
+      repository.createdSince(since),
+    ]);
     const issues = groups.map((group) => {
       const type = group.issueType ?? 'GENERAL';
       const labels = commonIssueText[type];
@@ -143,6 +155,7 @@ export function createConversationsService(repository: ConversationRepository) {
       };
     });
     return {
+      createdAt: created.map((date) => date.toISOString()),
       issues,
       productNames: [...new Set(issues.map((issue) => issue.product))].sort((a, b) =>
         a.localeCompare(b),
@@ -225,6 +238,18 @@ export function createConversationsService(repository: ConversationRepository) {
 
   return {
     commonIssues,
+    async listActivity(principal: Principal, limit: number) {
+      const scope = scopeOf(principal);
+      if (
+        !can(principal, 'READ', {
+          kind: 'conversation',
+          partnerId: scope.partnerId,
+          handledBy: handledByForScope(scope),
+        })
+      )
+        throw new DomainError('FORBIDDEN', 'Not allowed to read activity.');
+      return repository.listActivity(scope, limit);
+    },
     listMostAsked,
 
     async listCustomer(tokenHash: string, query: CustomerConversationQuery) {

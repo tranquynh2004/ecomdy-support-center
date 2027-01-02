@@ -17,12 +17,11 @@ export function isShownTo(viewer: AdminViewer, c: Conversation): boolean {
   return !(c.appealId && c.handledBy !== viewer.side);
 }
 
-export type EcomdySection = 'inbox' | 'escalated' | 'appeals';
+export type EcomdySection = 'inbox' | 'appeals';
 
-/** Ecomdy's three lists. Each request belongs to exactly one. */
+/** Ecomdy's two lists. Each request belongs to exactly one. */
 export function ecomdySection(c: Conversation): EcomdySection {
-  if (isEcomdyAppeal(c)) return 'appeals';
-  return c.partnerId !== null ? 'escalated' : 'inbox';
+  return isEcomdyAppeal(c) ? 'appeals' : 'inbox';
 }
 
 /** Where a request opens. */

@@ -93,8 +93,7 @@ import s from './Inbox.module.css';
 /**
  * A2 · Inbox (partner admin) and A7d · Ecomdy Inbox (Ecomdy staff): the same screen, each side's own data.
  * Every request the chatbot couldn't solve lands here.
- * Ecomdy sees only its own customers here (never a partner's request, not even in counts);
- * partner requests it handles go to Escalated and Appeals.
+ * Ecomdy sees its own customers and escalated partner requests here; appeals have their own list.
  * Tabs are the work queues: Mine (the default), Waiting, Escalated, Appeals, All. No Unassigned tab:
  * every request gets an owner from the start (auto-assign, lib/owners).
  * No stat cards: the Overview has them (and links here); the tab counts show the numbers on this page.
@@ -329,7 +328,7 @@ export function Inbox({ combined = false }: { combined?: boolean }) {
           return partner ? { ...p, name: `${p.name} · ${partner.name}` } : p;
         });
   const productId = shownProducts.some((p) => p.id === productParam) ? productParam : '';
-  const statuses = combined
+  const statuses = isEcomdy
     ? statusOrder.filter(
         (st) => st === 'escalated' || st === 'blocked' || statusesFor(me).includes(st),
       )
@@ -622,9 +621,6 @@ export function Inbox({ combined = false }: { combined?: boolean }) {
           <p className="admin-table-note">
             <LockIcon />
             Partner requests only show here when they're escalated.
-            <Link to={`${base}/escalated`} className={s.privacyLink}>
-              Go to Escalated →
-            </Link>
           </p>
         )}
       </section>
@@ -647,7 +643,7 @@ export function Inbox({ combined = false }: { combined?: boolean }) {
 }
 
 /** All requests: which list the row is in. */
-const LIST_NAME = { inbox: 'Inbox', escalated: 'Escalated', appeals: 'Appeal' };
+const LIST_NAME = { inbox: 'Inbox', appeals: 'Appeal' };
 const ListTag = ({ c }: { c: Conversation }) => (
   <span className={s.listTag} data-list-tag>
     {LIST_NAME[ecomdySection(c)]}

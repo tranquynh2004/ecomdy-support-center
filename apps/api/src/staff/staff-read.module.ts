@@ -323,11 +323,14 @@ export class StaffReadController {
 
   @Get('team')
   async team(
+    @Query('include') include: string | undefined,
     @Req() request: StaffRequest,
     @Res({ passthrough: true }) response: Response,
   ): Promise<unknown> {
     response.setHeader('Cache-Control', 'no-store');
-    const data = await this.core.identity.team.list(currentPrincipal(request));
+    const data = await this.core.identity.team.list(currentPrincipal(request), {
+      includePartners: include === 'partners',
+    });
     return { data, meta: { nextCursor: null, hasMore: false } };
   }
 
@@ -339,6 +342,17 @@ export class StaffReadController {
   ): Promise<unknown> {
     response.setHeader('Cache-Control', 'no-store');
     return this.core.appeals.list(currentPrincipal(request), parse(staffAppealsQuerySchema, query));
+  }
+
+  @Get('activity')
+  async activity(
+    @Query('limit') limit: string | undefined,
+    @Req() request: StaffRequest,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<unknown> {
+    response.setHeader('Cache-Control', 'no-store');
+    const size = Math.min(Math.max(Number(limit) || 8, 1), 100);
+    return { data: await this.core.conversations.listActivity(currentPrincipal(request), size) };
   }
 
   @Get('common-issues')

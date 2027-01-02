@@ -187,6 +187,7 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
 
   // New = the day each request reached this side: created, or (Ecomdy) escalated to it.
   const ecomdy = viewer.side === 'ecomdy';
+  const week = ecomdy ? await api.listCommonIssues('week') : null;
   const partnerName = (id: ID | null) =>
     id === null ? 'Ecomdy customer' : (partners.find((p) => p.id === id)?.name ?? 'Partner');
   return {
@@ -203,7 +204,8 @@ export async function loadOverview(viewer: Viewer): Promise<OverviewData> {
     normalCount: openWith(rows, 'normal'),
     // Solved = the same solved times as "Solved this week".
     days: thisWeek(
-      convs.map((c) => (ecomdy && isEscalatedToEcomdy(c) ? c.escalation!.at : c.createdAt)),
+      week?.createdAt ??
+        convs.map((c) => (ecomdy && isEscalatedToEcomdy(c) ? c.escalation!.at : c.createdAt)),
       solvedOn(rows),
       now,
     ),
