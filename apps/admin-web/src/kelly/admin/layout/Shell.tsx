@@ -57,7 +57,7 @@ export interface NavItem {
   /** Hidden from Agents (e.g. Settings). */
   adminsOnly?: boolean;
   /** Its section in the sidebar. None: on its own at the top (Overview). */
-  group?: 'Work' | 'Improve';
+  group?: 'Work' | 'Improve' | 'Team';
   /** Stays at the bottom of the sidebar (Settings). */
   pinned?: boolean;
   /** Its count: what needs action here. `rows` = every request this side can see. */
@@ -612,6 +612,7 @@ function navGroups(items: NavItem[]) {
     { key: 'top', label: '', items: items.filter((i) => !i.group && !i.pinned) },
     { key: 'work', label: 'Work', items: items.filter((i) => i.group === 'Work') },
     { key: 'improve', label: 'Improve', items: items.filter((i) => i.group === 'Improve') },
+    { key: 'team', label: 'Team', items: items.filter((i) => i.group === 'Team') },
     { key: 'pinned', label: '', items: items.filter((i) => i.pinned) },
   ].filter((g) => g.items.length > 0);
 }

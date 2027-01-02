@@ -331,6 +331,7 @@ export function createIdentityAuthService(deps: {
         );
         throw new DomainError('UPSTREAM_UNAVAILABLE', 'Authentication is temporarily unavailable.');
       }
+      await users.updateOne({ _id: user._id }, { $set: { lastSignInAt: deps.now() } });
       return { sessionToken, user: identityFor(user) };
     },
 

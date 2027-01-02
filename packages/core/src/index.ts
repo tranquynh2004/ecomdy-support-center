@@ -18,7 +18,12 @@ import {
   createMongoTeamSettingsRepository,
   createTeamSettingsService,
 } from './modules/team-settings';
-import { can, createIdentityAuthService, createStaffDirectoryService } from './modules/identity';
+import {
+  can,
+  createIdentityAuthService,
+  createStaffAccountsService,
+  createStaffDirectoryService,
+} from './modules/identity';
 import { createAppealsService, createMongoAppealRepository } from './modules/appeals';
 import {
   createMongoNotificationRepository,
@@ -91,6 +96,7 @@ export function createCore(deps: CoreDeps) {
       can,
       auth: createIdentityAuthService({ ...deps, audit }),
       team: createStaffDirectoryService(deps.db),
+      accounts: createStaffAccountsService({ ...deps, audit }),
     },
     helpCenter: createHelpCenterService(
       createMongoHelpCenterRepository(deps.db, { ...deps, audit, outbox }),

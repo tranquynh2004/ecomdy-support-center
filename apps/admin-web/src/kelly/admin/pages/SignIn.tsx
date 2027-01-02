@@ -87,7 +87,11 @@ export function SignIn() {
         json: { challengeId, otp },
       });
       if (response.data.side !== 'ECOMDY') {
-        setError('This account cannot access the Ecomdy admin.');
+        if (response.data.role === 'ADMIN') {
+          window.location.assign('/partner/accounts');
+          return;
+        }
+        setError('Only the team leader can sign in here for now.');
         return;
       }
       setAuthenticatedSession(response.data);

@@ -70,7 +70,7 @@ export function SearchBar({
 
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key.toLowerCase() !== 'k' || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey))
+      if (e.key?.toLowerCase() !== 'k' || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey))
         return;
       e.preventDefault();
       if (document.querySelector('dialog[open]')) return; // a dialog is on top: finish that first

@@ -20,6 +20,9 @@ async function main() {
   });
   try {
     const now = new Date();
+    const hasLeader = await connection.db
+      .collection<StaffUserDoc>(STAFF_USERS)
+      .findOne({ side: 'ECOMDY', isTeamLeader: true });
     const result = await connection.db.collection<StaffUserDoc>(STAFF_USERS).updateOne(
       { email: env.SEED_ADMIN_EMAIL },
       {
@@ -31,6 +34,7 @@ async function main() {
           side: 'ECOMDY',
           partnerId: null,
           isActive: true,
+          isTeamLeader: !hasLeader,
           createdAt: now,
           updatedAt: now,
         },

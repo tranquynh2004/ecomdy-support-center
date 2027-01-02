@@ -1,14 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useId, useState, type CSSProperties } from 'react';
-import { Cut } from '../components/Cut';
 import { Button } from '@/kelly/shared/components';
 import { WorkButton } from '../components/WorkButton';
 import { api } from '../lib/adminApi';
 import type { Agent } from '@/kelly/shared/types';
 import { LockIcon } from '../components/ListCells';
-import { InviteModal } from '../components/InviteModal';
-import { RemoveTeammateModal } from '../components/RemoveTeammateModal';
 import { me } from '../lib/me';
 import {
   addInvite,
@@ -32,6 +29,9 @@ import {
   type Urgency,
 } from '../lib/urgencyRules';
 import { useSession } from '../lib/session';
+import { Link } from '@/kelly/router';
+import { apiFetch } from '@/lib/api-client';
+import { staffAccountsResponseSchema, type StaffAccount } from '@ecomdy/contracts';
 import {
   openRequestsOf,
   settingsSaved,
@@ -149,9 +149,6 @@ function SettingsForm() {
   const [showErrors, setShowErrors] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   useToast(notice, (n) => ({ kind: n.kind, content: n.text })); // components/Toasts: 4s, pause on hover, × to close
-  const [inviteOpen, setInviteOpen] = useState(false);
-  const [removing, setRemoving] = useState<{ agent: Agent; openCount: number | null } | null>(null);
-  const [, setTeamTick] = useState(0); // re-render after a local invite
 
   const reload = useCallback(() => {
     setState({ kind: 'loading' });
@@ -261,35 +258,21 @@ function SettingsForm() {
     setNotice(null);
   }
 
-  async function askRemove(agent: Agent) {
-    setNotice(null);
-    setRemoving({ agent, openCount: agent.status === 'invited' ? 0 : null });
-    if (agent.status === 'invited') return;
-    try {
-      const open = await openRequestsOf(agent.id);
-      setRemoving((r) => (r && r.agent.id === agent.id ? { ...r, openCount: open.length } : r));
-    } catch {
-      setRemoving((r) => (r && r.agent.id === agent.id ? { ...r, openCount: 0 } : r));
-    }
-  }
-
-  async function remove() {
-    if (!removing) return;
-    const { agent } = removing;
-    const moved = await teamActions.remove(agent);
-    setRemoving(null);
-    setNotice({
-      kind: 'ok',
-      text:
-        agent.status === 'invited'
-          ? `Invite to ${agent.email} cancelled.`
-          : `${agent.firstName} removed.${moved ? ` ${moved} open ${moved === 1 ? 'request is' : 'requests are'} auto-assigned to the least busy teammate.` : ''}`,
-    });
-  }
-
-  const team = data ? teamWithLocal(data.team, me) : [];
-  const leaderId = leaderOf(sideOfViewer(me));
-  const leaderName = team.find((a) => a.id === leaderId)?.firstName ?? 'Not set';
+  const [leader, setLeader] = useState<StaffAccount | null>(null);
+  useEffect(() => {
+    let live = true;
+    apiFetch('/staff/accounts', staffAccountsResponseSchema)
+      .then((response) => {
+        if (live)
+          setLeader(
+            response.data.accounts.find((a) => a.side === 'ECOMDY' && a.isTeamLeader) ?? null,
+          );
+      })
+      .catch((reason: unknown) => console.error('Could not load the team leader.', reason));
+    return () => {
+      live = false;
+    };
+  }, []);
 
   return (
     <main className={s.page} {...entrance.attrs}>
@@ -298,7 +281,7 @@ function SettingsForm() {
           <h1>Settings</h1>
           <p className={s.lead}>
             {isEcomdy
-              ? "Ecomdy's team and rules. Partners keep their own."
+              ? 'Rules for the Ecomdy team.'
               : 'Your team, your rules. Changes apply to your team only.'}
           </p>
         </div>
@@ -317,93 +300,6 @@ function SettingsForm() {
 
       {data && hours && (
         <>
-          {/* 1. Team */}
-          <section className={`${s.card} enter`} style={enterAt(120)} aria-labelledby="team-title">
-            <div className={s.cardHead}>
-              <div>
-                <h2 id="team-title">Team</h2>
-                <p className={s.cardNote}>People who answer your customers' requests.</p>
-              </div>
-              <Button
-                variant="secondary"
-                className={s.small}
-                onClick={() => {
-                  setNotice(null);
-                  setInviteOpen(true);
-                }}
-              >
-                Invite teammate
-              </Button>
-            </div>
-            <div className="admin-table-card">
-              <table className={`admin-table ${s.table}`}>
-                <caption className="sr-only">Team members</caption>
-                <colgroup>
-                  <col style={{ width: '20%' }} />
-                  <col style={{ width: '38%' }} />
-                  <col style={{ width: '14%' }} />
-                  <col style={{ width: '14%' }} />
-                  <col style={{ width: '14%' }} />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th scope="col">Name</th>
-                    <th scope="col">Email</th>
-                    <th scope="col">Role</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {team.map((a) => (
-                    <tr key={a.id}>
-                      <td className={s.strong}>
-                        {a.firstName}
-                        {a.id === me.agentId && <span className={s.muted}> (you)</span>}
-                        {a.id === leaderId && <span className={s.muted}> · Team leader</span>}
-                      </td>
-                      <td>
-                        <Cut className={s.email} tab>
-                          {a.email ?? '—'}
-                        </Cut>
-                      </td>
-                      <td>{a.role === 'admin' ? 'Admin' : 'Agent'}</td>
-                      <td>
-                        <span className={a.status === 'invited' ? s.tagInvited : s.tagActive}>
-                          {a.status === 'invited' ? 'Invited' : 'Active'}
-                        </span>
-                      </td>
-                      <td className={s.actionCell}>
-                        {a.id === me.agentId || a.id === leaderId ? (
-                          <span
-                            className={s.muted}
-                            title={
-                              a.id === me.agentId
-                                ? "You can't remove yourself"
-                                : "You can't remove the team leader"
-                            }
-                          >
-                            —
-                          </span>
-                        ) : (
-                          <Button
-                            variant="secondary"
-                            className={s.small}
-                            onClick={() => askRemove(a)}
-                          >
-                            Remove
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
           {/* 1b. Auto-assign (read-only for now): how every request gets its owner, and who can reassign. */}
           <section className={`${s.card} enter`} style={enterAt(160)} aria-labelledby="auto-title">
             <div className={s.cardHead}>
@@ -429,9 +325,12 @@ function SettingsForm() {
               <div>
                 <dt>Team leader</dt>
                 <dd>
-                  {leaderName}
-                  {leaderId === me.agentId && <span className={s.muted}> (you)</span>} · the only
-                  one who can reassign a request, with a reason.
+                  {leader?.displayName ?? 'One person on the team'}
+                  {leader?.id === me.agentId && <span className={s.muted}> (you)</span>} · the only
+                  one at Ecomdy who can reassign a request, with a reason.{' '}
+                  <Link to="/ecomdy/accounts" className={s.accountsLink}>
+                    Change in Accounts
+                  </Link>
                 </dd>
               </div>
             </dl>
@@ -559,20 +458,6 @@ function SettingsForm() {
             )}
           </div>
 
-          <InviteModal
-            open={inviteOpen}
-            takenEmails={team.flatMap((a) => (a.email ? [a.email.toLowerCase()] : []))}
-            onClose={() => setInviteOpen(false)}
-            onInvite={async (v) => {
-              addInvite(v, me);
-              setTeamTick((n) => n + 1);
-              setInviteOpen(false);
-              setNotice({
-                kind: 'ok',
-                text: `Invite sent to ${v.email}. They show as Invited until they join.`,
-              });
-            }}
-          />
           {dirty && (
             <div className={s.saveBar} role="region" aria-label="Unsaved changes">
               <p className={s.saveText}>You have unsaved changes</p>
@@ -586,12 +471,6 @@ function SettingsForm() {
               </div>
             </div>
           )}
-          <RemoveTeammateModal
-            agent={removing?.agent ?? null}
-            openCount={removing?.openCount ?? null}
-            onClose={() => setRemoving(null)}
-            onRemove={remove}
-          />
         </>
       )}
     </main>

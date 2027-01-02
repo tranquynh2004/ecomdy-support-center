@@ -30,6 +30,10 @@ export function StaffSessionGate({ children }: { children: ReactNode }) {
       (response) => {
         if (!active) return;
         if (response.data.side !== 'ECOMDY') {
+          if (response.data.role === 'ADMIN') {
+            router.replace('/partner/accounts');
+            return;
+          }
           clearAuthenticatedSession();
           setState({ status: 'error', message: 'This account cannot access the Ecomdy admin.' });
           return;

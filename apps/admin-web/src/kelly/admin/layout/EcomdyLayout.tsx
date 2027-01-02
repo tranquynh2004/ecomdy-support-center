@@ -63,6 +63,14 @@ const nav: NavItem[] = [
     group: 'Improve',
   },
   {
+    to: `${B}/accounts`,
+    label: 'Accounts',
+    icon: 'accounts',
+    match: under(`${B}/accounts`),
+    group: 'Team',
+    adminsOnly: true,
+  },
+  {
     to: `${B}/settings`,
     label: 'Settings',
     icon: 'settings',

@@ -1,6 +1,7 @@
 'use client';
 
 import { useLocation } from '@/kelly/router';
+import { Accounts } from './pages/Accounts';
 import { Appeals } from './pages/Appeals';
 import { CommonIssues } from './pages/CommonIssues';
 import { Escalated } from './pages/Escalated';
@@ -21,6 +22,7 @@ export function AdminRoutes() {
   if (path === '/ecomdy/appeals') return <Appeals />;
   if (path === '/ecomdy/common-issues') return <CommonIssues />;
   if (path === '/ecomdy/library') return <Library />;
+  if (path === '/ecomdy/accounts') return <Accounts />;
   if (path === '/ecomdy/settings') return <Settings />;
   if (/^\/ecomdy\/(?:requests|escalated|appeals)\/[^/]+$/.test(path)) {
     return <RequestDetailRoute />;
