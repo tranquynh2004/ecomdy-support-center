@@ -6,6 +6,7 @@ import {
   Inject,
   Module,
   Param,
+  Patch,
   Post,
   Put,
   Query,
@@ -32,6 +33,8 @@ import {
   commonIssuesPeriodSchema,
   type CommonIssuesPeriod,
   staffNotificationReadInputSchema,
+  staffAccountInputSchema,
+  staffAccountPatchSchema,
 } from '@ecomdy/contracts';
 import { type Core, DomainError, type Principal } from '@ecomdy/core';
 import type { Request, Response } from 'express';
@@ -68,6 +71,49 @@ function requestId(request: StaffRequest): string | undefined {
 @Controller('staff')
 export class StaffReadController {
   constructor(@Inject(CORE) private readonly core: Core) {}
+
+  @Get('accounts')
+  async accounts(
+    @Req() request: StaffRequest,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<unknown> {
+    response.setHeader('Cache-Control', 'no-store');
+    return { data: await this.core.identity.accounts.list(currentPrincipal(request)) };
+  }
+
+  @Post('accounts')
+  async createAccount(
+    @Body() body: unknown,
+    @Req() request: StaffRequest,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<unknown> {
+    response.setHeader('Cache-Control', 'no-store');
+    return {
+      data: await this.core.identity.accounts.create(
+        currentPrincipal(request),
+        parse(staffAccountInputSchema, body),
+        requestId(request),
+      ),
+    };
+  }
+
+  @Patch('accounts/:id')
+  async updateAccount(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() request: StaffRequest,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<unknown> {
+    response.setHeader('Cache-Control', 'no-store');
+    return {
+      data: await this.core.identity.accounts.update(
+        currentPrincipal(request),
+        parse(objectIdSchema, id),
+        parse(staffAccountPatchSchema, body),
+        requestId(request),
+      ),
+    };
+  }
 
   @Get('saved-replies')
   async savedReplies(

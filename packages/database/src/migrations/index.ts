@@ -10,6 +10,8 @@ import { supportAdminContinuation } from './202612310003_support_admin_continuat
 import { staffNotifications } from './202612310004_staff_notifications';
 import { customerHiddenConversations } from './202612310005_customer_hidden_conversations';
 import { customerResolutionEvent } from './202612310006_customer_resolution_event';
+import { partnerCompanies } from './202701010001_partner_companies';
+import { teamLeaders } from './202701010002_team_leaders';
 
 /** Register new migrations here, in ascending id order. Never edit or reorder a merged migration. */
 export const migrations: readonly Migration[] = [
@@ -24,4 +26,6 @@ export const migrations: readonly Migration[] = [
   staffNotifications,
   customerHiddenConversations,
   customerResolutionEvent,
+  partnerCompanies,
+  teamLeaders,
 ];

@@ -44,6 +44,12 @@ export const navIcons = {
       <path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7Z" />
     </>,
   ),
+  accounts: svg(
+    <>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8" />
+    </>,
+  ),
   settings: svg(
     <>
       <circle cx="12" cy="12" r="3" />

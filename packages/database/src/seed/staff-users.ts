@@ -32,6 +32,7 @@ export async function seedStaffUsers(db: Db): Promise<number> {
     side: 'ECOMDY',
     partnerId: null,
     isActive: true,
+    isTeamLeader: user.role === 'ADMIN',
     createdAt: now,
     updatedAt: now,
   }));

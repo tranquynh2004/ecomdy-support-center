@@ -10,3 +10,4 @@ export * from './staff/staff-appeals';
 export * from './staff/staff-analytics';
 export * from './staff/staff-notifications';
 export * from './auth/email-otp';
+export * from './staff/staff-accounts';

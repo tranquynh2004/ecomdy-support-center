@@ -4,6 +4,7 @@ import { ObjectId, type Db, type Filter } from 'mongodb';
 import { DomainError } from '../../shared/errors';
 import { scopeOf, type Principal } from '../../shared/scope';
 
+export { createStaffAccountsService } from './accounts';
 export { createIdentityAuthService } from './auth';
 
 export type ReadResource =
