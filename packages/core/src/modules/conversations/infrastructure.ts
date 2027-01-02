@@ -1,3 +1,4 @@
+import type { StaffActivityItem } from '@ecomdy/contracts';
 import {
   CONVERSATIONS,
   MESSAGES,
@@ -9,6 +10,7 @@ import {
 import type { Db, Filter, MongoClient } from 'mongodb';
 import { ObjectId } from 'mongodb';
 import { withTransaction } from '../../shared/transaction';
+import type { AuditDocument } from '../audit';
 import { decodeUpdatedCursor } from '../../shared/cursor';
 import { DomainError } from '../../shared/errors';
 import type { Scope } from '../../shared/scope';
@@ -28,6 +30,19 @@ const CUSTOMER_FALLBACK_MESSAGE =
   "Thanks for your message. We're looking into it, please check back here for a reply.";
 const CUSTOMER_FOLLOW_UP_MESSAGE =
   "Got it. I've added that to your request, please check back here for a reply.";
+
+const ACTIVITY_TYPES: Record<string, StaffActivityItem['type']> = {
+  'conversation.customer_created': 'new_request',
+  'conversation.customer_handed_off': 'new_request',
+  'conversation.reply': 'replied',
+  'conversation.request_info': 'asked_info',
+  'conversation.add_note': 'note',
+  'conversation.resolve': 'solved',
+  'conversation.assign': 'assigned',
+  'conversation.escalate': 'escalated',
+  'conversation.send_back': 'sent_back',
+};
+const PARTNER_SEES: StaffActivityItem['type'][] = ['replied', 'solved', 'sent_back', 'new_request'];
 
 export function conversationScopeFilter(scope: Scope): Filter<ConversationDoc> {
   if (scope.side === 'ECOMDY')
@@ -277,6 +292,7 @@ export function createMongoConversationRepository(deps: {
           ...(requestId ? { requestId } : {}),
           metadata: {
             ...(mutation.type === 'CHANGE_URGENCY' ? { urgency: mutation.urgency } : {}),
+            ...(mutation.type === 'REPLY' ? { solve: mutation.solve } : {}),
             ...(mutation.type === 'ASSIGN'
               ? {
                   assigneeId: mutation.assigneeId,
@@ -737,10 +753,74 @@ export function createMongoConversationRepository(deps: {
         .toArray();
       return new Map(rows.map((row) => [row._id.toHexString(), row.text]));
     },
+    async listActivity(scope: Scope, limit: number): Promise<StaffActivityItem[]> {
+      const entries = await db
+        .collection<AuditDocument>('audit_logs')
+        .find({
+          'entity.type': 'conversation',
+          action: { $in: Object.keys(ACTIVITY_TYPES) },
+        })
+        .sort({ at: -1 })
+        .limit(500)
+        .toArray();
+      const visible = await conversations
+        .find(
+          {
+            $and: [
+              conversationScopeFilter(scope),
+              { _id: { $in: entries.map((entry) => new ObjectId(entry.entity.id)) } },
+            ],
+          },
+          { projection: { _id: 1 } },
+        )
+        .toArray();
+      const visibleIds = new Set(visible.map((doc) => doc._id.toHexString()));
+      const ownIds =
+        scope.side === 'PARTNER' && scope.partnerId
+          ? new Set(
+              (
+                await staffUsers
+                  .find({ partnerId: new ObjectId(scope.partnerId) }, { projection: { _id: 1 } })
+                  .toArray()
+              ).map((user) => user._id.toHexString()),
+            )
+          : null;
+      const items: StaffActivityItem[] = [];
+      for (const entry of entries) {
+        if (!visibleIds.has(entry.entity.id)) continue;
+        if (entry.metadata?.status === 'BOT_ANSWERING') continue;
+        const type =
+          entry.action === 'conversation.reply' && entry.metadata?.solve
+            ? 'solved'
+            : ACTIVITY_TYPES[entry.action]!;
+        const actorId = entry.actor.type === 'STAFF' ? entry.actor.id : null;
+        if (ownIds && actorId && !ownIds.has(actorId) && !PARTNER_SEES.includes(type)) continue;
+        const assignee = entry.metadata?.assigneeId;
+        items.push({
+          id: entry._id,
+          type,
+          at: entry.at.toISOString(),
+          requestId: entry.entity.id,
+          actorId,
+          assigneeId: typeof assignee === 'string' ? assignee : null,
+        });
+        if (items.length === limit) break;
+      }
+      return items;
+    },
+
+    async createdSince(since: Date) {
+      const docs = await conversations
+        .find({ createdAt: { $gte: since } }, { projection: { createdAt: 1 } })
+        .limit(10_000)
+        .toArray();
+      return docs.map((doc) => doc.createdAt);
+    },
+
     async aggregateCommonIssues(since: Date) {
       return conversations
         .aggregate<CommonIssueAggregate>([
-          { $match: { createdAt: { $gte: since }, issueType: { $ne: null } } },
+          { $match: { createdAt: { $gte: since } } },
           {
             $lookup: {
               from: MESSAGES,
@@ -785,7 +865,7 @@ export function createMongoConversationRepository(deps: {
           },
           {
             $group: {
-              _id: { product: '$productName', issueType: '$issueType' },
+              _id: { product: '$productName', issueType: { $ifNull: ['$issueType', 'GENERAL'] } },
               requests: { $sum: 1 },
               partnerIds: { $addToSet: '$partnerId' },
               botAnswered: {

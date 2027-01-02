@@ -20,6 +20,7 @@ export const staffCommonIssuesResponseSchema = dataEnvelope(
   z.object({
     issues: z.array(staffCommonIssueSchema),
     productNames: z.array(z.string()),
+    createdAt: z.array(z.iso.datetime()).optional(),
   }),
 );
 
@@ -61,3 +62,24 @@ export const staffSearchResultSchema = z.object({
   updatedAt: z.iso.datetime(),
 });
 export const staffSearchResponseSchema = dataEnvelope(z.array(staffSearchResultSchema));
+
+export const staffActivityItemSchema = z.object({
+  id: z.string(),
+  type: z.enum([
+    'new_request',
+    'assigned',
+    'replied',
+    'note',
+    'asked_info',
+    'solved',
+    'escalated',
+    'sent_back',
+  ]),
+  at: z.iso.datetime(),
+  requestId: z.string(),
+  actorId: z.string().nullable(),
+  assigneeId: z.string().nullable(),
+});
+export type StaffActivityItem = z.infer<typeof staffActivityItemSchema>;
+
+export const staffActivityResponseSchema = dataEnvelope(z.array(staffActivityItemSchema));

@@ -112,7 +112,10 @@ export function can(principal: Principal, action: Action, resource: ReadResource
 export function createStaffDirectoryService(db: Db) {
   const users = db.collection<StaffUserDoc>(STAFF_USERS);
   return {
-    async list(principal: Principal): Promise<StaffTeamMember[]> {
+    async list(
+      principal: Principal,
+      options: { includePartners?: boolean } = {},
+    ): Promise<StaffTeamMember[]> {
       if (principal.type !== 'STAFF') throw new DomainError('FORBIDDEN', 'Not allowed.');
       const scope = scopeOf(principal);
       if (
@@ -126,7 +129,8 @@ export function createStaffDirectoryService(db: Db) {
 
       let filter: Filter<StaffUserDoc>;
       if (scope.side === 'ECOMDY') {
-        filter = { side: 'ECOMDY', partnerId: null, isActive: true };
+        const own = { side: 'ECOMDY' as const, partnerId: null, isActive: true };
+        filter = options.includePartners ? { $or: [own, { side: 'PARTNER' }] } : own;
       } else if (scope.partnerId && /^[a-f0-9]{24}$/.test(scope.partnerId)) {
         filter = {
           side: 'PARTNER',
@@ -137,7 +141,7 @@ export function createStaffDirectoryService(db: Db) {
         throw new DomainError('FORBIDDEN', 'Partner scope is missing or invalid.');
       }
 
-      const members = await users.find(filter).sort({ displayName: 1 }).limit(100).toArray();
+      const members = await users.find(filter).sort({ displayName: 1 }).limit(500).toArray();
       return members.map((member) => ({
         id: member._id.toHexString(),
         email: member.email,

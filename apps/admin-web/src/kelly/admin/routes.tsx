@@ -4,7 +4,6 @@ import { useLocation } from '@/kelly/router';
 import { Accounts } from './pages/Accounts';
 import { Appeals } from './pages/Appeals';
 import { CommonIssues } from './pages/CommonIssues';
-import { Escalated } from './pages/Escalated';
 import { Inbox } from './pages/Inbox';
 import { Library } from './pages/Library';
 import { Overview } from './pages/Overview';
@@ -18,7 +17,7 @@ export function AdminRoutes() {
   if (path === '/ecomdy' || path === '/ecomdy/') return <Inbox key="inbox" />;
   if (path === '/ecomdy/requests') return <Inbox key="all" combined />;
   if (path === '/ecomdy/overview') return <Overview />;
-  if (path === '/ecomdy/escalated') return <Escalated />;
+  if (path === '/ecomdy/escalated') return <Inbox key="inbox" />;
   if (path === '/ecomdy/appeals') return <Appeals />;
   if (path === '/ecomdy/common-issues') return <CommonIssues />;
   if (path === '/ecomdy/library') return <Library />;

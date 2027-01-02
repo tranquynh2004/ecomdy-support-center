@@ -30,6 +30,7 @@ import {
   staffAppealsResponseSchema,
   staffAppealResponseSchema,
   staffAppealDecisionResponseSchema,
+  staffActivityResponseSchema,
   staffCommonIssuesResponseSchema,
   staffMostAskedResponseSchema,
   staffNotificationsResponseSchema,
@@ -428,7 +429,12 @@ async function fetchTeamSettings(): Promise<StaffTeamSettings> {
 const overrides = {
   listConversations,
   listTeam,
-  listAgents: async () => listTeam({ side: 'ecomdy', agentId: '' }),
+  listAgents: async () => {
+    const result = await apiFetch('/staff/team?include=partners', staffTeamResponseSchema).catch(
+      translateError,
+    );
+    return result.data.map(toAgent);
+  },
   listProducts,
   listPartners,
   getConversation: (id: ID) => getConversation(id),
@@ -750,6 +756,7 @@ const overrides = {
   ): Promise<{
     issues: Array<Omit<StaffCommonIssue, 'issueType'> & { issueType: IssueType | null }>;
     productNames: string[];
+    createdAt?: string[];
   }> => {
     const result = await apiFetch(
       `/staff/common-issues?period=${encodeURIComponent(period)}`,
@@ -762,6 +769,13 @@ const overrides = {
         issueType: issue.issueType ? issueTypes[issue.issueType] : null,
       })),
     };
+  },
+  listActivity: async (limit: number) => {
+    const result = await apiFetch(
+      `/staff/activity?limit=${limit}`,
+      staffActivityResponseSchema,
+    ).catch(translateError);
+    return result.data;
   },
   listNotifications: async (): Promise<StaffNotification[]> => {
     const result = await apiFetch('/staff/notifications', staffNotificationsResponseSchema).catch(

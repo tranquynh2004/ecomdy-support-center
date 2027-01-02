@@ -1,3 +1,4 @@
+import type { StaffActivityItem } from '@ecomdy/contracts';
 import type {
   ConversationUrgency,
   HandledBy,
@@ -79,6 +80,8 @@ export interface ConversationRepository {
     limit: number,
   ): Promise<{ messages: MessageDoc[]; hasMore: boolean }>;
   listSearchTexts(conversationIds: ObjectId[]): Promise<Map<string, string>>;
+  createdSince(since: Date): Promise<Date[]>;
+  listActivity(scope: Scope, limit: number): Promise<StaffActivityItem[]>;
   aggregateCommonIssues(since: Date): Promise<CommonIssueAggregate[]>;
   aggregateMostAsked(scope: Scope, since: Date, weekSince: Date): Promise<MostAskedAggregate[]>;
   listNotes(scope: Scope, conversationId: ObjectId, limit: number): Promise<MessageDoc[]>;

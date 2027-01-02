@@ -2,7 +2,7 @@
 
 import { Navigate } from '@/kelly/router';
 import { me } from '../lib/me';
-import { inInbox, inTab, isEcomdyAppeal, isEscalatedToEcomdy } from '../lib/requests';
+import { inInbox, inTab, isEcomdyAppeal } from '../lib/requests';
 import { ECOMDY_HOME_PATH, ECOMDY_OVERVIEW_PATH, useSession } from '../lib/session';
 import { Shell, type NavItem } from './Shell';
 
@@ -30,16 +30,6 @@ const nav: NavItem[] = [
     group: 'Work',
     count: { of: (r, c) => inInbox(me, c) && inTab(r, 'mine', me.agentId), words: 'open for you' },
   },
-  // Count: escalated partner requests not solved yet (same as the Escalated page's open rows).
-  {
-    to: `${B}/escalated`,
-    label: 'Escalated',
-    icon: 'escalated',
-    match: under(`${B}/escalated`),
-    group: 'Work',
-    count: { of: (_, c) => isEscalatedToEcomdy(c), words: 'open' },
-  },
-  // Count: appeals of Ecomdy's blocks still waiting for a decision (the Appeals page's "To decide" tab).
   {
     to: `${B}/appeals`,
     label: 'Appeals',

@@ -188,7 +188,7 @@ export function accountNote(appeal: Appeal | null | undefined): string | null {
 
 /** In this side's Inbox (rows, tab counts, the sidebar count). Ecomdy: own customers only, no appeals. */
 export function inInbox(viewer: AdminViewer, c: Conversation): boolean {
-  if (viewer.side === 'ecomdy') return isShownTo(viewer, c) && c.partnerId === null && !c.appealId;
+  if (viewer.side === 'ecomdy') return isShownTo(viewer, c) && !c.appealId;
   return isShownTo(viewer, c);
 }
 
@@ -576,11 +576,13 @@ export function partnerTried(c: Conversation, notes: InternalNote[], agents: Age
     return 'Nobody on the partner team replied in time.';
   const at = c.escalation.at;
   const isPartner = (id: ID | undefined) => agents.some((a) => a.id === id && a.team === 'partner');
+  const isEcomdy = (id: ID | undefined) => agents.some((a) => a.id === id && a.team === 'ecomdy');
   const replies = c.messages.filter(
-    (m) => m.from === 'team' && isPartner(m.agentId) && m.sentAt <= at,
+    (m) => m.from === 'team' && !isEcomdy(m.agentId) && m.sentAt <= at,
   );
   const partnerNotes = notes.filter((n) => isPartner(n.agentId) && n.createdAt <= at);
-  const name = (id: ID | undefined) => agents.find((a) => a.id === id)?.firstName ?? 'Someone';
+  const name = (id: ID | undefined) =>
+    agents.find((a) => a.id === id)?.firstName ?? 'The partner team';
   const who = joinNames([
     ...new Set(
       [
