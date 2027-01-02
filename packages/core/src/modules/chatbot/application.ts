@@ -110,6 +110,18 @@ export function createBotAnswersService(
     technical: record.technical,
   });
   return {
+    answerFromArticles(
+      question: string,
+      articles: readonly { title: string; summary: string }[],
+    ): string | null {
+      const query = normalizeTokens(question);
+      const best = articles
+        .map((article) => ({ article, score: scoreMatch(query, normalizeTokens(article.title)) }))
+        .filter((match) => match.score >= MINIMUM_MATCH_SCORE)
+        .sort((left, right) => right.score - left.score)[0];
+      return best?.article.summary ?? null;
+    },
+
     async matchPublic(question: string) {
       const query = normalizeTokens(question);
       if (query.length === 0) return null;

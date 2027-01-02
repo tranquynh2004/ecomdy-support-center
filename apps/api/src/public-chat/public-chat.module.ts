@@ -58,11 +58,23 @@ export class PublicChatController {
   private async relatedArticles(text: string) {
     try {
       const result = await this.core.helpCenter.search({ q: text.slice(0, 200), limit: 5 });
-      return result.data.map(({ id, slug, title }) => ({ id, slug, title }));
+      return result.data;
     } catch (error) {
       this.logger.warn({ err: error }, 'Article suggestions unavailable');
       return [];
     }
+  }
+
+  private async replyTo(text: string) {
+    const [answer, found] = await Promise.all([
+      this.core.botAnswers.matchPublic(text),
+      this.relatedArticles(text),
+    ]);
+    return {
+      text: answer?.answer ?? this.core.botAnswers.answerFromArticles(text, found),
+      appealOffer: answer?.issueType === 'ACCOUNT_BLOCKED',
+      articles: found.map(({ id, slug, title }) => ({ id, slug, title })),
+    };
   }
 
   private async customerDetail(token: string, id: string) {
@@ -176,14 +188,14 @@ export class PublicChatController {
   ) {
     const token = ensureCustomerChatToken(request, response);
     const input = body;
-    const answer = await this.core.botAnswers.matchPublic(input.text);
+    const reply = await this.replyTo(input.text);
     const data = await this.core.conversations.startCustomer(
       customerTokenHash(token),
       input.text,
-      answer?.answer ?? null,
-      answer?.issueType === 'ACCOUNT_BLOCKED',
+      reply.text,
+      reply.appealOffer,
       request.id,
-      await this.relatedArticles(input.text),
+      reply.articles,
     );
     noStore(response);
     return { data };
@@ -198,16 +210,16 @@ export class PublicChatController {
     @Res({ passthrough: true }) response: Response,
   ) {
     const input = body;
-    const answer = await this.core.botAnswers.matchPublic(input.text);
+    const reply = await this.replyTo(input.text);
     const token = requireToken(request);
     await this.core.conversations.sendCustomer(
       customerTokenHash(token),
       id,
       input.text,
-      answer?.answer ?? null,
-      answer?.issueType === 'ACCOUNT_BLOCKED',
+      reply.text,
+      reply.appealOffer,
       request.id,
-      await this.relatedArticles(input.text),
+      reply.articles,
     );
     noStore(response);
     return { data: await this.customerDetail(token, id) };
