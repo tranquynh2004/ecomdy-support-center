@@ -26,6 +26,8 @@ import type { OutboxService } from '../outbox';
 
 const CUSTOMER_FALLBACK_MESSAGE =
   "Thanks for your message. We're looking into it, please check back here for a reply.";
+const CUSTOMER_FOLLOW_UP_MESSAGE =
+  "Got it. I've added that to your request, please check back here for a reply.";
 
 export function conversationScopeFilter(scope: Scope): Filter<ConversationDoc> {
   if (scope.side === 'ECOMDY')
@@ -384,6 +386,18 @@ export function createMongoConversationRepository(deps: {
               : 'conversation.customer_message_created';
           if (current.status === 'SOLVED') {
             nextStatus = 'WAITING_FOR_TEAM';
+            if (mutation.botAnswer)
+              messagesToInsert.push(botMessage(conversationId, mutation.botAnswer, now));
+          } else if (
+            current.status === 'WAITING_FOR_TEAM' &&
+            !(await messages.findOne(
+              { conversationId, from: 'TEAM', visibility: { $ne: 'INTERNAL' } },
+              { session },
+            ))
+          ) {
+            messagesToInsert.push(
+              botMessage(conversationId, mutation.botAnswer ?? CUSTOMER_FOLLOW_UP_MESSAGE, now),
+            );
           } else if (current.status === 'BOT_ANSWERING') {
             if (mutation.appealOffer) set.issueType = 'ACCOUNT_BLOCKED';
             if (mutation.botAnswer)

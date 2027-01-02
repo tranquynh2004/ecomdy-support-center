@@ -85,6 +85,15 @@ describe.skipIf(!mongoUri || !redisUrl)('public customer chat API', () => {
     expect(JSON.stringify(startedBody)).not.toContain(cookie?.split('=')[1] ?? '');
     expect(started.status).toBe('OPEN');
     expect(started.waitingForTeam).toBe(true);
+    const followUp = await fetch(`${base}/conversations/${started.id}/messages`, {
+      method: 'POST',
+      headers: { Cookie: cookie!, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'One more detail.' }),
+    });
+    const followed = customerChatDetailResponseSchema.parse(await followUp.json()).data;
+    expect(followed.messages.at(-1)?.from).toBe('BOT');
+    expect(followed.messages.at(-1)?.text).not.toBe(started.messages.at(-1)?.text);
+    expect(followed.waitingForTeam).toBe(true);
 
     const secretNote: MessageDoc = {
       _id: new ObjectId(),
