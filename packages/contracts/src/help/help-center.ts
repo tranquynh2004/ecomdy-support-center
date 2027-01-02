@@ -35,6 +35,7 @@ export const helpArticleSummarySchema = z.object({
   category: z.object({ slug: helpSlugSchema, name: z.string() }),
   updatedAt: z.iso.datetime(),
   change: helpArticleChangeSchema.nullable(),
+  readMinutes: z.number().int().positive().optional(),
 });
 export type HelpArticleSummary = z.infer<typeof helpArticleSummarySchema>;
 

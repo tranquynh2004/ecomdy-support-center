@@ -16,6 +16,7 @@ export interface ArticleRecord {
   summary: string;
   updatedAt: Date;
   change: { kind: 'new' | 'updated'; note: string } | null;
+  readMinutes?: number;
 }
 
 export interface Page {

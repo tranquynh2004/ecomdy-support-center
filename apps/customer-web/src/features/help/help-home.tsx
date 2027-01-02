@@ -39,6 +39,10 @@ export function HelpHome({ articles, popular }: HelpHomeProps) {
               </span>
               <span className={s.qText}>
                 <span className={s.qTitle}>{article.title}</span>
+                <span className={s.qMeta}>
+                  {article.category.name}
+                  {article.readMinutes ? ` · ${article.readMinutes} min read` : ''}
+                </span>
               </span>
               <ChevronRightIcon size={18} className={s.qChevron} />
             </Link>

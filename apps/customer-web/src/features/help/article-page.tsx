@@ -81,7 +81,7 @@ export function ArticlePage({
         )}
         <ArticleFeedback slug={article.slug} />
         <div className={s.mobileAsk}>
-          <ChatFrame variant="article" trigger="ask-card" />
+          <ChatFrame variant="article" />
         </div>
       </article>
       <aside className={s.side} aria-label="More on this article">
@@ -99,7 +99,7 @@ export function ArticlePage({
             ))}
           </ol>
         </nav>
-        <ChatFrame variant="article" trigger="ask-card" />
+        <ChatFrame variant="article" />
         <nav aria-labelledby="topics-side">
           <p id="topics-side" className={s.sideLabel}>
             Help topics
